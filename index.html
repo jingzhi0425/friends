@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-site="friends">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,65 +7,8 @@
 <meta name="description" content="你到底有多了解我？来鉴定一下我们的友情。">
 <title>友情鉴定所</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23FFDD45'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23D3281A' stroke-width='3'/%3E%3Cpath d='M11 16l4 4 7-8' fill='none' stroke='%23D3281A' stroke-width='3'/%3E%3C/svg%3E">
-<style>
-:root{color-scheme:light;--bg:#FFDD45;--card:#FFFFFF;--ink:#1B1710;--soft:#5E5230;--red:#C92416;--line:#E8DDB4}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;touch-action:manipulation}
-:focus{outline:none}
-:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#app{max-width:480px;min-height:100vh;margin:0 auto;padding:20px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
-h1{font-size:42px;line-height:1.15;font-weight:800}
-h2{font-size:26px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}
-h3{font-size:18px}
-p,li,td{overflow-wrap:anywhere}
-.soft{color:var(--soft)}
-.mt{margin-top:16px}.mt2{margin-top:28px}
-.push{margin-top:auto;padding-top:28px}
-.top{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-bottom:16px}
-.link{background:none;border:0;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
-.btn{display:block;width:100%;min-height:54px;padding:12px 18px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:17px}
-.btn+.btn{margin-top:12px}
-.btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
-.btn:active,.opt:active,.row:active{transform:scale(.98)}
-.btn:disabled{opacity:.5}
-.card{background:var(--card);border-radius:18px;padding:20px}
-.row{display:block;width:100%;text-align:left;background:var(--card);border:0;border-radius:16px;padding:14px 20px}
-.row+.row{margin-top:10px}
-.row b{display:block;font-size:18px}
-.row span{font-size:15px;color:var(--soft)}
-.opt{display:block;width:100%;min-height:56px;margin-top:10px;padding:12px 20px;border:0;border-radius:14px;background:var(--card);text-align:left;font-size:18px}
-label{display:block;font-size:14px;color:var(--soft)}
-label+label{margin-top:12px}
-input{display:block;width:100%;height:50px;margin-top:4px;padding:0 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-size:17px}
-textarea{display:block;width:100%;height:96px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font:14px/1.5 inherit;font-family:inherit;word-break:break-all}
-.err{color:#A31207;font-weight:600;min-height:26px}
-.note{font-size:15px;color:var(--soft)}
-
-/* 鉴定书和印章 */
-.cert{position:relative;background:var(--card);border-radius:6px;padding:28px 22px 30px;text-align:center;box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 8px var(--red)}
-.cert .who{font-size:17px}
-.cert .num{font-size:60px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
-.stamp{display:inline-block;margin-top:14px;padding:6px 16px;border:4px solid var(--red);border-radius:8px;color:var(--red);font-size:28px;line-height:1.3;font-weight:800;transform:rotate(-6deg)}
-.cert.new .stamp{animation:stamp .35s cubic-bezier(.3,1.4,.6,1)}
-@keyframes stamp{from{transform:rotate(-14deg) scale(1.6)}to{transform:rotate(-6deg) scale(1)}}
-
-.list{list-style:none;background:var(--card);border-radius:18px;padding:4px 20px}
-.list li{padding:12px 0;border-top:1px solid var(--line)}
-.list li:first-child{border-top:0}
-.rank{display:flex;gap:12px;align-items:baseline}
-.rank i{font-style:normal;font-weight:800;width:26px;flex:none;font-variant-numeric:tabular-nums}
-.rank b{flex:1;min-width:0;overflow-wrap:anywhere}
-.rank .t{font-size:14px;color:var(--soft);display:block;font-weight:400}
-.rank em{font-style:normal;font-weight:700;white-space:nowrap}
-.bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
-.bar div{height:100%;background:var(--red)}
-details summary{cursor:pointer;min-height:32px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
-.big{font-size:32px;line-height:1.4;font-weight:800}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="style.css">
+<script src="festival.js"></script>
 </head>
 <body>
 <main id="app"></main>
@@ -169,7 +112,7 @@ function wireCopy(text){on('copy',function(){var b=this;copy(text,$('box')).then
 /* ===== 首页 ===== */
 function home(){
   var mine=load('mine',[]);
-  draw('<h1 class="mt">友情<br>鉴定所</h1><p class="mt">出 '+ROUND+' 道关于你的题，丢进群里，看谁是亲生的，谁是塑料的。</p>'+
+  draw('<div class="hero"><h1>友情<br>鉴定所</h1><div class="seal" aria-hidden="true">友</div></div><p class="mt">出 '+ROUND+' 道关于你的题，丢进群里，看谁是亲生的，谁是塑料的。</p>'+
   '<button class="btn mt2" data-go="new">出题考朋友</button>'+
   (mine.length?'<h3 class="mt2">我出的题</h3><div class="mt">'+mine.map(function(m,i){return '<button class="row" data-i="'+i+'"><b>'+esc(m.name)+'的鉴定题</b><span>'+esc(m.at)+' 出的，看排行榜</span></button>'}).join('')+'</div>':'')+
   '<h3 class="mt2">见面的时候玩</h3><div class="mt"><button class="row" data-go="likely"><b>谁最有可能</b><span>数到三，一起指一个人</span></button>'+
