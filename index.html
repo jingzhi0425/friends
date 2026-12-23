@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="你到底有多了解我？来鉴定一下我们的友情。">
+<title>友情鉴定所</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23FFDD45'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23D3281A' stroke-width='3'/%3E%3Cpath d='M11 16l4 4 7-8' fill='none' stroke='%23D3281A' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--bg:#FFDD45;--card:#FFFFFF;--ink:#1B1710;--soft:#5E5230;--red:#C92416;--line:#E8DDB4}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus{outline:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#app{max-width:480px;min-height:100vh;margin:0 auto;padding:20px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+h1{font-size:42px;line-height:1.15;font-weight:800}
+h2{font-size:26px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}
+h3{font-size:18px}
+p,li,td{overflow-wrap:anywhere}
+.soft{color:var(--soft)}
+.mt{margin-top:16px}.mt2{margin-top:28px}
+.push{margin-top:auto;padding-top:28px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-bottom:16px}
+.link{background:none;border:0;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
+.btn{display:block;width:100%;min-height:54px;padding:12px 18px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:17px}
+.btn+.btn{margin-top:12px}
+.btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn:active,.opt:active,.row:active{transform:scale(.98)}
+.btn:disabled{opacity:.5}
+.card{background:var(--card);border-radius:18px;padding:20px}
+.row{display:block;width:100%;text-align:left;background:var(--card);border:0;border-radius:16px;padding:14px 20px}
+.row+.row{margin-top:10px}
+.row b{display:block;font-size:18px}
+.row span{font-size:15px;color:var(--soft)}
+.opt{display:block;width:100%;min-height:56px;margin-top:10px;padding:12px 20px;border:0;border-radius:14px;background:var(--card);text-align:left;font-size:18px}
+label{display:block;font-size:14px;color:var(--soft)}
+label+label{margin-top:12px}
+input{display:block;width:100%;height:50px;margin-top:4px;padding:0 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-size:17px}
+textarea{display:block;width:100%;height:96px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font:14px/1.5 inherit;font-family:inherit;word-break:break-all}
+.err{color:#A31207;font-weight:600;min-height:26px}
+.note{font-size:15px;color:var(--soft)}
+
+/* 鉴定书和印章 */
+.cert{position:relative;background:var(--card);border-radius:6px;padding:28px 22px 30px;text-align:center;box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 8px var(--red)}
+.cert .who{font-size:17px}
+.cert .num{font-size:60px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.stamp{display:inline-block;margin-top:14px;padding:6px 16px;border:4px solid var(--red);border-radius:8px;color:var(--red);font-size:28px;line-height:1.3;font-weight:800;transform:rotate(-6deg)}
+.cert.new .stamp{animation:stamp .35s cubic-bezier(.3,1.4,.6,1)}
+@keyframes stamp{from{transform:rotate(-14deg) scale(1.6)}to{transform:rotate(-6deg) scale(1)}}
+
+.list{list-style:none;background:var(--card);border-radius:18px;padding:4px 20px}
+.list li{padding:12px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.rank{display:flex;gap:12px;align-items:baseline}
+.rank i{font-style:normal;font-weight:800;width:26px;flex:none;font-variant-numeric:tabular-nums}
+.rank b{flex:1;min-width:0;overflow-wrap:anywhere}
+.rank .t{font-size:14px;color:var(--soft);display:block;font-weight:400}
+.rank em{font-style:normal;font-weight:700;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar div{height:100%;background:var(--red)}
+details summary{cursor:pointer;min-height:32px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.big{font-size:32px;line-height:1.4;font-weight:800}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript>请开启浏览器的 JavaScript 后再打开。</noscript>
+<script>
+(function(){
+'use strict';
+var API='https://vqtrjarygexiqvhtilyo.supabase.co',KEY='sb_publishable_C9U6BBVIxckVC5M1JeaBPw_ZU8xKAD2';
+
+/* ===== 题库：上线后新题只能加在最后，不要改顺序 ===== */
+var BANK=[
+ ['我迟到的时候，通常说什么？',['在路上了（其实刚起床）','塞车','不好意思我的错','我从不迟到']],
+ ['借我钱，我什么时候会还？',['隔天就还','发工资才还','你提醒我才想起来','什么钱？']],
+ ['我的手机现在最可能有什么？',['几百条未读信息','一堆没删的截图','电量剩 5%','满满的自拍']],
+ ['和我出去吃饭，我一定会？',['说随便然后什么都不要','先拍照不准动','点太多吃不完','抢着看账单再假装找钱包']],
+ ['我喝醉了会怎样？',['一直讲话','直接睡着','哭','我不喝酒']],
+ ['半夜两点我在做什么？',['早就睡了','刷手机','打游戏或追剧','想人生']],
+ ['我最受不了哪种人？',['已读不回','迟到','一直炫耀','不洗手']],
+ ['群里有八卦，我会？',['第一个冲出来问','安静看完截图','装作没看到，私下问','八卦就是我讲的']],
+ ['我减肥通常能坚持多久？',['一顿饭','三天','一个月','我不用减']],
+ ['我最会用什么借口不出门？',['不舒服','没钱','家里有事','直接说懒']],
+ ['世界末日前一天，我会？',['大吃一顿','找朋友喝酒','陪家人','睡觉，懒得理']],
+ ['中了大奖，我会？',['请大家吃饭','谁都不讲','马上辞职','先还钱']],
+ ['我唱 K 的定位是？',['麦霸','负责吃东西','只会一首歌','气氛组']],
+ ['我生气的时候会？',['直接骂','突然很有礼貌','不讲话','发朋友圈给你看']],
+ ['我买东西通常是？',['看到就买','比价比到天亮','放购物车一年','叫别人送我']],
+ ['我旅行的时候是？',['行程表做到几点几分','人到就好','负责拍照','一直找厕所']],
+ ['我最怕什么？',['虫','鬼','没网络','被父母问话']],
+ ['和我一起看恐怖片，我会？',['遮眼睛偷看','笑出来','叫得最大声','根本不会去看']],
+ ['我手机坏了，第一个反应是？',['世界末日','终于可以换新的','先借你的用','还好，刚好休息']],
+ ['我谈恋爱会变成？',['消失的人','每天报告的人','还是一样','什么恋爱？']],
+ ['我最常说的谎话是？',['我快到了','我没事','我吃过了','明天开始']],
+ ['朋友失恋，我会？',['马上陪喝酒','骂对方骂得比谁都凶','认真分析','讲笑话然后更尴尬']],
+ ['我的房间现在是？',['干净到可以拍照','乱但我找得到东西','椅子上有一座衣服山','不能让你看']],
+ ['如果我当老板，会是哪种？',['请大家喝奶茶','自己先下班','超级啰嗦','第二天就倒闭']]
+];
+var LIKELY=['迟到两小时还说快到了','借钱忘记还','喝醉打电话给前任','突然宣布要结婚','出国玩弄丢护照','在葬礼或会议上笑出来','中奖后第一个消失','减肥第一天就吃宵夜','把秘密讲出去','被诈骗电话骗到','半夜发很伤感的朋友圈','吃饭时假装去厕所逃单','变成网红','一把年纪还在打游戏','走错厕所','养十只猫','为了面子买很贵的东西','在电影院睡着','点外卖点到店员认识','和陌生人聊到变朋友','旅行时一直喊累','最后一个知道八卦','永远回"哈哈哈"'];
+var ROUND=8,MAXOWN=3;
+
+var app=document.getElementById('app'),mem={};
+function load(k,d){try{var v=localStorage.getItem('fr_'+k);return v?JSON.parse(v):d}catch(e){return k in mem?mem[k]:d}}
+function save(k,v){mem[k]=v;try{localStorage.setItem('fr_'+k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function $(id){return document.getElementById(id)}
+function on(id,fn){var e=$(id);if(e)e.onclick=fn}
+function each(sel,fn){Array.prototype.forEach.call(app.querySelectorAll(sel),fn)}
+
+/* 每次换页加一，晚到的网络结果不会盖掉新页面 */
+var page=0;
+function draw(html){
+  page++;app.innerHTML=html;window.scrollTo(0,0);
+  var h=app.querySelector('h1,h2');if(h){h.tabIndex=-1;h.style.outline='none';h.focus()}
+  return page;
+}
+function top(right){return '<div class="top"><button class="link" data-go="">首页</button><span>'+(right||'')+'</span></div>'}
+/* 删除要按两次 */
+function twice(id,label,fn){
+  on(id,function(){var b=this;if(b.getAttribute('data-sure')){b.disabled=true;fn(b)}else{b.setAttribute('data-sure','1');b.textContent=label}});
+}
+
+/* ---- 密钥和 id：id 可以公开，密钥只留在自己手机 ---- */
+function newKey(){
+  var b=crypto.getRandomValues(new Uint8Array(16)),t='';for(var i=0;i<16;i++)t+=('0'+b[i].toString(16)).slice(-2);
+  return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(h){
+    var a=new Uint8Array(h),id='';for(var i=0;i<8;i++)id+=('0'+a[i].toString(16)).slice(-2);return {id:id,key:t}});
+}
+/* ---- 数据库：连不上时返回 null ---- */
+function rpc(fn,args){
+  var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},9000);
+  return fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c?c.signal:undefined})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(t);return j},function(){clearTimeout(t);return null});
+}
+/* ---- 链接内容 ---- */
+function enc(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function dec(s){return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))}
+function link(parts){return location.href.split('#')[0].split('?')[0]+'#'+parts.join('.')+'.z'}
+/* 题库的题只存编号，自己写的题存全文：[名字,[[编号,答案],[题目,选项,答案]…]] */
+function unpack(s){
+  var d=JSON.parse(dec(s)),name=String(d[0]).trim().slice(0,12);
+  if(!name||!Array.isArray(d[1])||!d[1].length||d[1].length>10)throw 0;
+  return {pack:s,name:name,qs:d[1].map(function(x){
+    var q=x.length===2?{q:BANK[x[0]][0],o:BANK[x[0]][1],a:x[1]}:{q:String(x[0]).slice(0,60),o:x[1].map(function(o){return String(o).slice(0,30)}),a:x[2]};
+    if(!q.q||q.o.length<2||q.o.length>4||typeof q.a!=='number'||!q.o[q.a])throw 0;
+    return q;
+  })};
+}
+function register(z){return rpc('add_quiz',{p_id:z.id,p_name:z.name,p_questions:z.qs})}
+
+function title(n,t){var p=n/t;return p===1?'亲生的':p>=.75?'穿一条裤子长大':p>=.5?'饭搭子':p>=.25?'塑料友情':'你谁啊'}
+function remark(n,t){var p=n/t;return p===1?'请问你是不是在 TA 家装了监控？':p>=.75?'知道太多了，建议灭口。':p>=.5?'一起吃饭可以，托付秘密再看看。':p>=.25?'这份友情遇热会变形。':'下次见面请先自我介绍。'}
+
+function copy(text,box){
+  function old(){box.focus();box.select();box.setSelectionRange(0,text.length);try{return document.execCommand('copy')}catch(e){return false}}
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text).then(function(){return true},old);
+  return Promise.resolve(old());
+}
+function copyBox(text,label){return '<textarea id="box" class="mt" readonly aria-label="要发送的内容">'+esc(text)+'</textarea><button class="btn mt" id="copy">'+label+'</button>'}
+function wireCopy(text){on('copy',function(){var b=this;copy(text,$('box')).then(function(ok){b.textContent=ok?'已复制，去群里贴上':'请长按上面的内容复制'})})}
+
+/* ===== 首页 ===== */
+function home(){
+  var mine=load('mine',[]);
+  draw('<h1 class="mt">友情<br>鉴定所</h1><p class="mt">出 '+ROUND+' 道关于你的题，丢进群里，看谁是亲生的，谁是塑料的。</p>'+
+  '<button class="btn mt2" data-go="new">出题考朋友</button>'+
+  (mine.length?'<h3 class="mt2">我出的题</h3><div class="mt">'+mine.map(function(m,i){return '<button class="row" data-i="'+i+'"><b>'+esc(m.name)+'的鉴定题</b><span>'+esc(m.at)+' 出的，看排行榜</span></button>'}).join('')+'</div>':'')+
+  '<h3 class="mt2">见面的时候玩</h3><div class="mt"><button class="row" data-go="likely"><b>谁最有可能</b><span>数到三，一起指一个人</span></button>'+
+  '<button class="row" data-go="treat"><b>今天谁请客</b><span>输入名字，抽到就认命</span></button></div>');
+  each('[data-i]',function(b){b.onclick=function(){var m=mine[+b.getAttribute('data-i')];location.hash=['p',m.id,m.pack,'z'].join('.')}});
+}
+
+/* ===== 出题 ===== */
+function create(){
+  draw(top()+'<h2>你叫什么？</h2><p class="mt">写朋友认得出的昵称，不用写全名。</p><label class="mt">昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p><div class="push"><button class="btn" id="go">开始出题</button></div>');
+  on('go',function(){var n=$('nm').value.trim();if(!n){$('e').textContent='先写昵称。';return}save('name',n);build(n)});
+}
+function build(name){
+  var deck=shuffle(BANK.map(function(b,i){return i})),done=[],own=0;
+  function step(){
+    if(done.length===ROUND)return finish(name,done);
+    if(!deck.length)deck=shuffle(BANK.map(function(b,i){return i}).filter(function(i){return !done.some(function(d){return d[0]===i})}));
+    var i=deck[0],b=BANK[i];
+    draw(top((done.length+1)+' / '+ROUND)+'<p>选你的真实答案</p><h2>'+esc(b[0])+'</h2><div class="mt">'+b[1].map(function(o,k){return '<button class="opt" data-k="'+k+'">'+esc(o)+'</button>'}).join('')+'</div>'+
+    '<div class="push"><button class="btn alt" id="skip">换一题</button>'+(own<MAXOWN?'<button class="btn alt" id="own">自己写一题（还能写 '+(MAXOWN-own)+' 题）</button>':'')+(done.length?'<button class="link mt" id="undo">返回上一题</button>':'')+'</div>');
+    each('.opt',function(e){e.onclick=function(){deck.shift();done.push([i,+e.getAttribute('data-k')]);step()}});
+    on('skip',function(){deck.push(deck.shift());step()});
+    on('own',write);
+    on('undo',function(){if(done.pop().length===3)own--;step()});
+  }
+  function write(){
+    draw(top()+'<h2>自己写一题</h2><p class="note mt">题目会存在网上，别写全名、电话或别人的秘密。</p><label class="mt">题目<input id="q" maxlength="40" autocomplete="off" placeholder="例如：我小时候的外号是？"></label>'+
+    '<label>正确答案<input id="o0" maxlength="16" autocomplete="off"></label><label>错的答案<input id="o1" maxlength="16" autocomplete="off"></label><label>错的答案（可以不填）<input id="o2" maxlength="16" autocomplete="off"></label><label>错的答案（可以不填）<input id="o3" maxlength="16" autocomplete="off"></label><p class="err" id="e" role="alert"></p>'+
+    '<div class="push"><button class="btn" id="ok">加进去</button><button class="btn alt" id="no">不写了</button></div>');
+    on('no',step);
+    on('ok',function(){
+      var q=$('q').value.trim(),o=[0,1,2,3].map(function(i){return $('o'+i).value.trim()});
+      if(!q||!o[0]||!(o[1]||o[2]||o[3])){$('e').textContent='要有题目、正确答案和至少一个错的答案。';return}
+      var list=o.filter(Boolean);
+      if(list.some(function(x,i){return list.indexOf(x)!==i})){$('e').textContent='答案不能重复。';return}
+      var mix=shuffle(list);own++;done.push([q,mix,mix.indexOf(o[0])]);step();
+    });
+  }
+  step();
+}
+function finish(name,done){
+  newKey().then(function(k){
+    var pack=enc(JSON.stringify([name,done])),z=unpack(pack),d=new Date();z.id=k.id;
+    var mine=load('mine',[]);mine.unshift({id:k.id,key:k.key,pack:pack,name:name,at:(d.getMonth()+1)+'月'+d.getDate()+'日'});save('mine',mine);
+    register(z);
+    var url=link(['p',k.id,pack]);
+    draw(top()+'<h2>题目好了，丢进群里</h2><p class="mt">每个人点开就能答，不用注册。</p>'+copyBox(url,'复制链接')+'<div class="push"><button class="btn alt" id="b">看排行榜</button></div>');
+    wireCopy(url);on('b',function(){location.hash=url.split('#')[1]});
+  });
+}
+
+/* ===== 答题 ===== */
+function open(a){
+  var id=a[1];if(!/^[0-9a-f]{16}$/.test(id))throw 0;
+  var z=unpack(a[2]);z.id=id;
+  var mine=load('mine',[]).filter(function(m){return m.id===id})[0];
+  if(mine)return board(z,mine.key);
+  var old=load('plays',{})[id];
+  if(old)return result(z,old,false);
+  var my=draw('<div class="top"><span>友情鉴定所</span><button class="link" data-go="">首页</button></div><h2>你真的了解'+esc(z.name)+'吗？</h2><p class="mt">'+z.qs.length+' 道题，答完马上鉴定。</p>'+
+  '<label class="mt">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p>'+
+  '<p class="note">昵称和分数会进排行榜，'+esc(z.name)+'和网站管理员看得到你每题选了什么。之后可以自己删除。</p><div class="push"><button class="btn" id="go">开始鉴定</button></div>');
+  on('go',function(){var n=$('nm').value.trim();if(!n){$('e').textContent='先写昵称，不然不知道谁是塑料的。';return}save('name',n);play(z,n)});
+  rpc('board',{p_quiz:id}).then(function(r){
+    if(!r||my!==page)return;
+    if(r.status==='hidden'||r.status==='deleted')draw(top()+'<h2>这份题目已经下架了</h2><p class="mt">不如你来出一份。</p><div class="push"><button class="btn" data-go="new">出题考朋友</button></div>');
+    else if(r.paused)draw(top()+'<h2>鉴定所今天休息</h2><p class="mt">管理员暂停了游戏，晚点再来。</p>');
+  });
+}
+function play(z,name){
+  var ans=[];
+  (function next(){
+    var i=ans.length;
+    if(i===z.qs.length){
+      return newKey().then(function(k){
+        var p={id:k.id,key:k.key,name:name,ans:ans},all=load('plays',{});all[z.id]=p;save('plays',all);result(z,p,true)});
+    }
+    var q=z.qs[i];
+    draw(top((i+1)+' / '+z.qs.length)+'<p>'+esc(z.name)+'会选哪个？</p><h2>'+esc(q.q)+'</h2><div class="mt">'+q.o.map(function(o,k){return '<button class="opt" data-k="'+k+'">'+esc(o)+'</button>'}).join('')+'</div>'+(i?'<button class="link mt" id="undo">返回上一题</button>':''));
+    each('.opt',function(b){b.onclick=function(){ans.push(+b.getAttribute('data-k'));next()}});
+    on('undo',function(){ans.pop();next()});
+  })();
+}
+function score(z,ans){return z.qs.filter(function(q,i){return q.a===ans[i]}).length}
+function send(z,p){return register(z).then(function(r){return r&&rpc('add_play',{p_id:p.id,p_quiz:z.id,p_name:p.name,p_answers:p.ans})})}
+function result(z,p,fresh){
+  var n=score(z,p.ans),t=z.qs.length;
+  var my=draw(top()+'<div class="cert'+(fresh?' new':'')+'"><h2 class="who">'+esc(p.name)+'和'+esc(z.name)+'的友情鉴定</h2><div class="num mt">'+n+' / '+t+'</div><div class="stamp">'+title(n,t)+'</div><p class="mt">'+remark(n,t)+'</p></div>'+
+  '<p class="note mt">截图发回群里，让大家看看。</p><div id="b" class="mt" aria-live="polite"><p>正在交成绩…</p></div>'+
+  '<h3 class="mt2">每题答案</h3><ul class="list mt">'+z.qs.map(function(q,i){return '<li><span class="note">'+esc(q.q)+'</span><br>'+(q.a===p.ans[i]?'答对了：<b>'+esc(q.o[q.a])+'</b>':'正确：<b>'+esc(q.o[q.a])+'</b><br>你选：'+esc(q.o[p.ans[i]]))+'</li>'}).join('')+'</ul>'+
+  '<div class="push"><button class="btn" data-go="new">换我出题</button><button class="btn alt" id="del">删除我的成绩</button></div><p class="err mt" id="e" role="alert"></p>');
+  twice('del','再按一次，确定删除',function(b){
+    rpc('delete_my_play',{p_id:p.id,p_token:p.key}).then(function(r){
+      if(r&&r.ok){var all=load('plays',{});delete all[z.id];save('plays',all);location.hash='';if(my===page)home()}
+      else if(my===page){b.disabled=false;$('e').textContent='连不上数据库，没有删除。换个网络再试，或请管理员帮忙删。'}
+    });
+  });
+  send(z,p).then(function(r){
+    if(my!==page)return;
+    if(r&&r.ok)return rpc('board',{p_quiz:z.id}).then(function(d){if(my===page)$('b').innerHTML=d&&d.plays?'<h3>排行榜</h3>'+ranks(d,z,p.id):'<p>成绩已经交了，排行榜暂时打不开。</p>'});
+    if(r){$('b').innerHTML='<p>'+(r.error==='paused'?'管理员暂停了游戏，成绩没有记录。':r.error==='full'?'这份题目的排行榜已经满了。':'这份题目已经下架，成绩没有记录。')+'</p>';return}
+    var url=link(['s',z.id,p.id,p.ans.join(''),enc(p.name),z.pack]);
+    $('b').innerHTML='<h3>你这里连不上排行榜</h3><p>把成绩链接发给'+esc(z.name)+'，对方点开就会帮你记上。</p>'+copyBox(url,'复制成绩链接');wireCopy(url);
+  });
+}
+/* 朋友连不上数据库时发来的成绩链接：点开的人帮忙交 */
+function relay(a){
+  var z=unpack(a[5]);z.id=a[1];
+  var p={id:a[2],ans:a[3].split('').map(Number),name:dec(a[4]).trim().slice(0,12)};
+  if(!/^[0-9a-f]{16}$/.test(z.id)||!/^[0-9a-f]{16}$/.test(p.id)||!/^[0-3]+$/.test(a[3])||p.ans.length!==z.qs.length||!p.name)throw 0;
+  var n=score(z,p.ans),my=draw(top()+'<div class="cert"><h2 class="who">'+esc(p.name)+'和'+esc(z.name)+'的友情鉴定</h2><div class="num mt">'+n+' / '+z.qs.length+'</div><div class="stamp">'+title(n,z.qs.length)+'</div></div><p class="mt" id="b" role="status">正在记进排行榜…</p><div class="push"><button class="btn" id="g">看排行榜</button></div>');
+  var mine=load('mine',[]).some(function(m){return m.id===z.id});
+  if(!mine)$('g').textContent='我也来答';
+  on('g',function(){location.hash=['p',z.id,z.pack,'z'].join('.')});
+  send(z,p).then(function(r){if(my===page)$('b').textContent=r&&r.ok?'已经记进排行榜。':r?'没有记录：游戏暂停了，或题目已经下架。':'你这里也连不上数据库，换个网络再点一次这个链接。'});
+}
+
+/* ===== 排行榜 ===== */
+function ranks(d,z,me,full){
+  if(!d.plays.length)return '<p class="mt">还没有人答，快去群里催。</p>';
+  return '<ul class="list mt">'+d.plays.map(function(p,i){
+    return '<li><div class="rank"><i>'+(i+1)+'</i><b>'+esc(p.name)+(p.id===me?'（你）':'')+'<span class="t">'+title(p.score,d.total)+'</span></b><em>'+p.score+' / '+d.total+'</em></div>'+
+    (full&&p.answers?'<details><summary>看 TA 选了什么</summary>'+z.qs.map(function(q,k){return '<p class="mt"><span class="note">'+esc(q.q)+'</span><br>'+(q.a===p.answers[k]?'答对：':'答错：')+esc(q.o[p.answers[k]]||'')+'</p>'}).join('')+'</details>':'')+'</li>'}).join('')+'</ul>';
+}
+function board(z,key){
+  var url=link(['p',z.id,z.pack]);
+  var my=draw(top('<button class="link" id="re">刷新</button>')+'<h2>'+esc(z.name)+'的朋友排行榜</h2><div id="b" class="mt" aria-live="polite"><p>正在打开…</p></div><h3 class="mt2">邀请更多人</h3>'+copyBox(url,'复制题目链接')+
+  '<div class="push"><button class="btn alt" id="del">删除这份题目和所有成绩</button><p class="err mt" id="e" role="alert"></p></div>');
+  wireCopy(url);on('re',function(){board(z,key)});
+  function forget(){save('mine',load('mine',[]).filter(function(m){return m.id!==z.id}))}
+  twice('del','再按一次，确定全部删除',function(b){
+    /* 先登记再删，之后别人点旧链接也不会让它复活 */
+    register(z).then(function(){return rpc('delete_my_quiz',{p_id:z.id,p_token:key})}).then(function(r){
+      if(r&&r.ok){forget();location.hash=''}
+      else if(my===page){b.disabled=false;$('e').textContent='连不上数据库，没有删除。换个网络再试。'}
+    });
+  });
+  register(z).then(function(){return rpc('board',{p_quiz:z.id,p_token:key})}).then(function(d){
+    if(my!==page)return;
+    if(!d){$('b').innerHTML='<p>你这里连不上数据库，所以看不到排行榜。换个网络再按刷新。</p>';return}
+    if(d.status!=='active'){$('b').innerHTML='<p>'+(d.status==='none'?'游戏暂停中，题目还没登记。':'这份题目被管理员下架了。')+'</p>';return}
+    var n=d.plays.length;
+    $('b').innerHTML=(d.paused?'<p><b>管理员暂停了游戏，现在不收新成绩。</b></p>':'')+ranks(d,z,null,true)+
+    (n?'<button class="btn alt mt" id="txt">复制排行榜文字</button><h3 class="mt2">每题有多少人答对</h3><ul class="list mt">'+z.qs.map(function(q,i){return '<li>'+esc(q.q)+'<br><span class="note">'+d.right[i]+' / '+n+' 人答对</span><div class="bar"><div style="width:'+(d.right[i]/n*100)+'%"></div></div></li>'}).join('')+'</ul>':'');
+    on('txt',function(){
+      var b=this,t=z.name+'的友情鉴定排行榜\n'+d.plays.map(function(p,i){return (i+1)+'. '+p.name+' '+p.score+'/'+d.total+' '+title(p.score,d.total)}).join('\n');
+      var x=document.createElement('textarea');x.value=t;x.readOnly=true;b.parentNode.insertBefore(x,b);
+      copy(t,x).then(function(ok){b.textContent=ok?'已复制，去群里贴上':'请长按上面的内容复制';if(ok)x.remove()});
+    });
+  });
+}
+
+/* ===== 见面玩 ===== */
+var cards=[];
+function likely(){
+  if(!cards.length)cards=shuffle(LIKELY);
+  draw(top('谁最有可能')+'<p>数到三，一起指一个人</p><h2 class="big mt">谁最有可能'+esc(cards.pop())+'？</h2><div class="push"><p class="note">被最多人指的，要解释一下。</p><button class="btn mt" id="n">下一题</button></div>');
+  on('n',likely);
+}
+function treat(){
+  draw(top('今天谁请客')+'<h2>谁有份吃？</h2><label class="mt">名字，用空格或逗号隔开<input id="ns" autocomplete="off" value="'+esc(load('eat',''))+'" placeholder="阿明 小美 大头"></label><p class="err" id="e" role="alert"></p><div id="r" role="status"></div><div class="push"><button class="btn" id="n">抽</button></div>');
+  on('n',function(){
+    var v=$('ns').value,l=v.split(/[\s,，、]+/).filter(Boolean),b=this;
+    if(l.length<2){$('e').textContent='至少要两个人，不然就是你请。';return}
+    $('e').textContent='';save('eat',v);
+    $('r').innerHTML='<div class="cert new"><p>今天的老板是</p><div class="stamp">'+esc(l[Math.floor(Math.random()*l.length)])+'</div><p class="mt">大家说谢谢老板。</p></div>';b.textContent='不服，再抽一次';
+  });
+}
+
+var pages={'new':create,likely:likely,treat:treat},links={p:open,s:relay};
+function route(){
+  var h=location.hash.slice(1),a=h.split('.');
+  if(a.length>1&&links[a[0]]){
+    try{links[a[0]](a)}catch(e){draw(top()+'<h2>这个链接不完整</h2><p class="mt">可能复制时少了一段，请对方重新复制整个链接再发一次。</p>')}
+    return;
+  }
+  (pages[h]||home)();
+}
+app.addEventListener('click',function(e){
+  var t=e.target;while(t&&t!==app&&!t.hasAttribute('data-go'))t=t.parentNode;
+  if(!t||t===app)return;
+  var g=t.getAttribute('data-go');
+  if(location.hash.slice(1)===g)route();else location.hash=g;
+});
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+</body>
+</html>

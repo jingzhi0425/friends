@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>友情鉴定所管理</title>
+<style>
+:root{color-scheme:light;--ink:#1B1710;--soft:#5E5A50;--line:#DDD9CE;--red:#B51F12}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F4F2EC;color:var(--ink);font:16px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#app{max-width:760px;margin:0 auto;padding:24px 20px 48px}
+h1{font-size:26px}h2{font-size:18px;overflow-wrap:anywhere}
+p,li{overflow-wrap:anywhere}
+.soft{color:var(--soft);font-size:14px}
+label{display:block;margin-top:14px;font-size:14px}
+input{display:block;width:100%;max-width:360px;height:46px;margin-top:4px;padding:0 12px;border:1px solid #8B8676;border-radius:8px;background:#fff;font:inherit}
+button{font:inherit;min-height:44px;padding:0 16px;border:1px solid #8B8676;border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);border-color:var(--ink);color:#fff}
+button.red{color:var(--red);border-color:var(--red)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #2A5BD7;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.quiz{background:#fff;border-radius:12px;padding:18px;margin-top:16px}
+summary{cursor:pointer;min-height:36px;margin-top:10px}
+ul{list-style:none}
+li{border-top:1px solid var(--line);padding:10px 0}
+.play{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.msg{color:var(--red);font-weight:600;min-height:26px;margin-top:10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(function(){
+'use strict';
+/* 这里没有任何秘密：真正的权限检查在数据库里，不是管理员的账号什么都拿不到 */
+var API='https://vqtrjarygexiqvhtilyo.supabase.co',KEY='sb_publishable_C9U6BBVIxckVC5M1JeaBPw_ZU8xKAD2';
+var app=document.getElementById('app'),token=null;
+try{token=sessionStorage.getItem('fr_admin')}catch(e){}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function $(id){return document.getElementById(id)}
+function keep(t){token=t;try{t?sessionStorage.setItem('fr_admin',t):sessionStorage.removeItem('fr_admin')}catch(e){}}
+function post(path,body){
+  var h={apikey:KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
+  return fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return {ok:r.ok,status:r.status,data:j}})},function(){return {ok:false,status:0}});
+}
+function login(msg){
+  app.innerHTML='<h1>管理员登录</h1><form id="f"><label>邮箱<input id="m" type="email" autocomplete="username" required></label><label>密码<input id="p" type="password" autocomplete="current-password" required></label><p class="msg" role="alert">'+esc(msg||'')+'</p><button class="main">登录</button></form>';
+  $('f').onsubmit=function(e){
+    e.preventDefault();token=null;
+    post('/auth/v1/token?grant_type=password',{email:$('m').value.trim(),password:$('p').value}).then(function(r){
+      if(!r.ok||!r.data||!r.data.access_token)return login(r.status===0?'连不上数据库，换个网络再试。':r.status===429?'试太多次了，等几分钟再试。':'邮箱或密码不对。');
+      keep(r.data.access_token);show();
+    });
+  };
+}
+function fail(r){
+  if(r.status===401){keep(null);login('登录过期了，请重新登录。')}
+  else if(r.status===403){keep(null);login('这个账号不是管理员。')}
+  else if($('msg'))$('msg').textContent='没有成功，检查网络后再试一次。';
+  else login('连不上数据库，换个网络再试。');
+}
+function act(name,id){return post('/rest/v1/rpc/admin_do',{p_action:name,p_id:id||null}).then(function(r){r.ok?show():fail(r)})}
+function show(){
+  var opened={};Array.prototype.forEach.call(app.querySelectorAll('details[open]'),function(d){opened[d.id]=1});
+  post('/rest/v1/rpc/admin_data',{}).then(function(r){
+    if(!r.ok)return fail(r);
+    var d=r.data,plays=d.quizzes.reduce(function(n,z){return n+z.plays.length},0);
+    app.innerHTML='<h1>友情鉴定所管理</h1><p class="soft">'+d.quizzes.length+' 份题目，'+plays+' 个成绩</p>'+
+    '<p style="margin-top:12px">'+(d.paused?'<b>游戏暂停中</b>，不收新题目和新成绩。':'游戏开放中。')+'</p>'+
+    '<div class="bar"><button class="main" data-a="'+(d.paused?'resume':'pause')+'">'+(d.paused?'重新开放':'暂停游戏')+'</button><button id="re">刷新</button><button id="out">退出登录</button></div><p class="msg" id="msg" role="alert"></p>'+
+    (d.quizzes.length?'':'<p>还没有人出题。</p>')+
+    d.quizzes.map(function(z){
+      return '<section class="quiz"><h2>'+esc(z.name)+(z.status==='hidden'?'（已隐藏）':'')+'</h2><p class="soft">'+new Date(z.at).toLocaleString('zh-CN')+'，'+z.plays.length+' 人答过</p>'+
+      '<details id="q'+z.id+'"><summary>题目</summary><ul>'+z.questions.map(function(q){return '<li>'+esc(q.q)+'<br><span class="soft">'+q.o.map(function(o,i){return i===q.a?'<b>'+esc(o)+'</b>':esc(o)}).join(' / ')+'</span></li>'}).join('')+'</ul></details>'+
+      (z.plays.length?'<details id="p'+z.id+'"><summary>成绩</summary><ul>'+z.plays.map(function(p){return '<li class="play"><div><b>'+esc(p.name)+'</b> '+p.score+' / '+z.questions.length+'<br><span class="soft">选了：'+p.answers.map(function(a,i){return esc((z.questions[i].o[a])||'?')}).join('、')+'</span></div><button class="red" data-a="delete_play" data-id="'+p.id+'" data-sure="确定删除">删除</button></li>'}).join('')+'</ul></details>':'')+
+      '<div class="bar"><button data-a="'+(z.status==='hidden'?'show':'hide')+'" data-id="'+z.id+'">'+(z.status==='hidden'?'恢复显示':'隐藏')+'</button><button class="red" data-a="delete_quiz" data-id="'+z.id+'" data-sure="确定删除题目和所有成绩">删除题目</button></div></section>'}).join('');
+    Object.keys(opened).forEach(function(i){if($(i))$(i).open=true});
+    $('re').onclick=show;
+    $('out').onclick=function(){post('/auth/v1/logout',{}).then(function(){keep(null);login()})};
+    Array.prototype.forEach.call(app.querySelectorAll('[data-a]'),function(b){b.onclick=function(){
+      var s=b.getAttribute('data-sure');
+      if(s){b.textContent=s;b.removeAttribute('data-sure');return}
+      b.disabled=true;act(b.getAttribute('data-a'),b.getAttribute('data-id'));
+    }});
+  });
+}
+token?show():login();
+})();
+</script>
+</body>
+</html>
