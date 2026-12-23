@@ -27,6 +27,9 @@
 .opt small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
 #net{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);text-align:center;font-size:15px}
 #net:empty{display:none}
+#clock{position:sticky;z-index:2;top:0;margin:0 0 12px;padding:10px 0;background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums}
+#clock i{display:block;height:4px;margin-top:6px;border-radius:2px;background:var(--acc);transform-origin:left}
+#clock.hot span{font-size:24px}
 ol{padding-left:22px}
 ol li{padding:6px 0}
 </style>
@@ -65,7 +68,7 @@ var MSG={paused:'管理员暂停了游戏，晚点再来。',busy:'现在房间�
 var NET='没连上，检查网络后再按一次。';
 
 /* ===== 画面 ===== */
-var code='',S=null,screen='',draft='',busy=false,timer=0,fails=0,still=0;
+var code='',S=null,screen='',draft='',busy=false,timer=0,fails=0,still=0,due=0,sent=0,asked=0;
 function draw(key,html){
   var moved=key!==screen,y=window.pageYOffset,f=document.activeElement&&document.activeElement.id;
   screen=key;app.innerHTML=html;
@@ -125,7 +128,7 @@ function act(a,arg){
   rpc('spy_do',{p_code:code,p_token:token,p_action:a,p_arg:arg===undefined?null:arg}).then(function(r){
     busy=false;if(at!==code)return;
     if(r&&r.left){location.hash='';return}
-    if(r&&r.code){if(a==='say'){draft='';if($('say'))$('say').value=''}return take(r)}
+    if(r&&r.code){if(a.indexOf('say')===0){draft='';if($('say'))$('say').value=''}return take(r)}
     if(r&&r.error==='gone')return gone();
     if(r&&r.error==='join'){S=null;return poll()}
     room();err(r?MSG[r.error]||NET:NET);
@@ -134,8 +137,20 @@ function act(a,arg){
 function take(r){
   /* 晚到的旧画面不要盖掉新的 */
   if(S&&S.code===r.code&&r.v<S.v)return;
-  S=r;still=0;room();wait();
+  S=r;still=0;due=r.ends_in==null?0:Date.now()+r.ends_in*1000;room();tick();wait();
 }
+/* 倒计时。时间到了，写好没发的自动发出去，再问服务器下一步 */
+function tick(){
+  var c=$('clock');if(!c||!S||!due)return;
+  var ms=due-Date.now(),s=Math.max(0,Math.ceil(ms/1000)),all=S.phase==='reveal'?15:S.secs;
+  c.firstChild.textContent=!s?'时间到':S.phase==='reveal'?s+' 秒后自动下一轮':'还剩 '+s+' 秒';
+  c.lastChild.style.transform='scaleX('+Math.max(0,Math.min(1,ms/1000/all))+')';
+  c.className=s<=10&&S.phase!=='reveal'?'hot':'';
+  if(ms>0)sent=0;
+  if(ms<=0&&!busy&&$('say')&&$('say').value.trim()&&sent!==S.round){sent=S.round;act('say'+S.round,$('say').value.trim())}
+  if(ms<-2700&&!busy&&asked!==due){asked=due;poll()}
+}
+setInterval(tick,250);
 function wait(){clearTimeout(timer);timer=setTimeout(poll,still>600?10000:2000)}
 function poll(){
   clearTimeout(timer);
@@ -173,7 +188,7 @@ function room(){
       pl=here.filter(function(p){return !p.watch}),late=pl.filter(function(p){return !p.playing}),eyes=here.filter(function(p){return p.watch&&!p.playing}),live=S.phase==='talk'||S.phase==='vote'||S.phase==='reveal';
   if($('say'))draft=$('say').value;else if(S.phase!=='talk')draft='';
   var key=[S.phase,S.round,S.phase==='talk'&&me.said].join();
-  var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(live?'，第 '+S.round+' 轮':'')+'</span></div>',foot='';
+  var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(live?'，第 '+S.round+' 轮':'')+'</span></div>'+(due&&live?'<div id="clock"><span></span><i></i></div>':''),foot='';
   var wait4='<p class="note">等房主 '+esc(name(S.host))+' ';
   var word=live&&me.playing?'<div class="cert word"><p>'+(me.alive?'你的词':'你出局了，你的词是')+'</p><b>'+esc(S.word)+'</b></div>':'';
   var watch=live&&!me.playing?(me.watch?(S.words?'<div class="cert word"><p>上帝视角，别剧透</p><p class="mt">平民的词</p><b>'+esc(S.words[0])+'</b><p class="mt">卧底的词</p><b>'+esc(S.words[1])+'</b></div>':'<p class="mt">你在观战，看不到大家的词。</p>'):'<p class="mt">这一局已经开始了，下一局你就能一起玩。</p>'):'';
@@ -188,19 +203,19 @@ function room(){
     var mine=me.alive&&!me.said,wr=S.players.filter(function(p){return p.alive}),ok=wr.filter(function(p){return p.said}).length,
         ls='<h3 class="mt2">'+ok+' / '+wr.length+' 人写好了</h3>'+list(function(p){return p.said?'写好了':'还在写'});
     h+='<h2>'+(mine?'写一句描述':'等大家写完')+'</h2><div class="mt">'+word+'</div>'+watch;
-    if(mine)h+='<label class="mt">大家同时写，交了才看得到别人的。'+(S.more?'还要再写 '+S.more+' 轮才投票':'这轮写完就投票')+'<input id="say" maxlength="30" autocomplete="off" value="'+esc(draft)+'"></label><button class="btn mt" id="send">发出去</button><button class="btn alt" id="spoke">我用说的，不打字</button>';
+    if(mine)h+='<label class="mt">大家同时写，交了才看得到别人的。'+(S.more?'还要再写 '+S.more+' 轮才投票':'这轮写完就投票')+(due?'。时间到，写好的会自动发出去':'')+'<input id="say" maxlength="30" autocomplete="off" value="'+esc(draft)+'"></label><button class="btn mt" id="send">发出去</button><button class="btn alt" id="spoke">我用说的，不打字</button>';
     h+='<div id="ls">'+ls+'</div>';
     if(boss&&!mine)foot='<button class="btn alt" id="skip">不等了，'+(S.more?'下一轮描述':'直接投票')+'</button>';
   }else if(S.phase==='vote'){
     var al=S.players.filter(function(p){return p.alive}),done=al.filter(function(p){return p.voted}).length;
     h+='<h2>谁是卧底？</h2><p class="mt" role="status">'+done+' / '+al.length+' 人投了</p><div class="mt">'+word+'</div>'+watch;
-    if(me.alive)h+='<div class="mt">'+al.filter(function(p){return S.self||p.id!==S.me}).map(function(p){return '<button class="opt" data-vote="'+p.id+'" aria-pressed="'+(S.my_vote===p.id)+'">'+esc(p.name)+(p.id===S.me?'（投自己）':'')+'<small>'+(cluesOf(p.id))+'</small></button>'}).join('')+'</div>'+(S.my_vote?'<p class="note mt">投给了 '+esc(name(S.my_vote))+'。全部人投完之前都可以改。</p>':'');
+    if(me.alive)h+='<div class="mt">'+al.filter(function(p){return S.self||p.id!==S.me}).map(function(p){return '<button class="opt" data-vote="'+p.id+'" aria-pressed="'+(S.my_vote===p.id)+'">'+esc(p.name)+(p.id===S.me?'（投自己）':'')+'<small>'+(cluesOf(p.id))+'</small></button>'}).join('')+'</div>'+(S.my_vote?'<p class="note mt">投给了 '+esc(name(S.my_vote))+'。全部人投完之前都可以改。</p>':due?'<p class="note mt">时间到还没投，就算弃权。</p>':'');
     h+='<h3 class="mt2">投票进度</h3>'+list(function(p){return p.target?'投了 '+esc(name(p.target)):p.voted?'投了':'还没投'});
     if(boss&&done)foot='<button class="btn alt" id="count">不等了，马上计票</button>';
   }else if(S.phase==='reveal'){
     var o=S.out&&S.players.filter(function(p){return p.id===S.out})[0];
-    h+='<div class="cert new">'+(o?'<h2 class="who" style="justify-content:center">'+esc(o.name)+' 出局</h2><div class="stamp">'+(o.spy?'卧底':'平民')+'</div><p class="mt">'+(o.spy?'抓到一个，还有卧底没找到。':'冤枉好人了，卧底还在。')+'</p>':'<h2 class="who" style="justify-content:center">平手</h2><div class="stamp">没人出局</div><p class="mt">再描述一次，看谁露馅。</p>')+'</div>'+voteList()+'<div class="mt2">'+word+'</div>'+watch;
-    foot=boss?'<button class="btn" id="next">下一轮描述</button>':wait4+'开始下一轮。</p>';
+    h+='<div class="cert new">'+(o?'<h2 class="who" style="justify-content:center">'+esc(o.name)+' 出局</h2><div class="stamp">'+(o.spy?'卧底':'平民')+'</div><p class="mt">'+(o.spy?'抓到一个，还有卧底没找到。':'冤枉好人了，卧底还在。')+'</p>':'<h2 class="who" style="justify-content:center">平手</h2><div class="stamp">没人出局</div><p class="mt">'+(S.votes?'':'这轮没人投票。')+'再描述一次，看谁露馅。</p>')+'</div>'+voteList()+'<div class="mt2">'+word+'</div>'+watch;
+    foot=boss?'<button class="btn" id="next">'+(due?'不等了，':'')+'下一轮描述</button>':due?'':wait4+'开始下一轮。</p>';
   }else{
     var sp=S.players.filter(function(p){return p.playing&&p.spy});
     h+='<div class="cert new"><h2 class="who" style="justify-content:center">'+(S.winner?S.winner==='civ'?'卧底全部被抓':'卧底藏到了最后':'这局提前结束')+'</h2><div class="stamp">'+(S.winner?S.winner==='civ'?'平民赢了':'卧底赢了':'没有输赢')+'</div>'+
@@ -239,9 +254,10 @@ function room(){
 var TALK=['自动','1 轮','2 轮','3 轮'];
 function rules(here,boss){
   function b(id,on,t,off){return '<button id="'+id+'" data-set="'+id+'" aria-pressed="'+on+'"'+(off?' disabled':'')+'>'+t+'</button>'}
-  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">投票前描述：'+(S.talks?TALK[S.talks]:'自动（4 人以下 2 轮，5 人以上 1 轮）')+'<br>'+(S.self?'可以投自己':'不能投自己')+'<br>'+(S.god?'上帝视角开着，观战的人看得到谁是卧底':'观战的人看不到身份')+'</p>';
+  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">投票前描述：'+(S.talks?TALK[S.talks]:'自动（4 人以下 2 轮，5 人以上 1 轮）')+'<br>倒计时：'+(S.secs?'描述和投票各 '+S.secs+' 秒':'关')+'<br>'+(S.self?'可以投自己':'不能投自己')+'<br>'+(S.god?'上帝视角开着，观战的人看得到谁是卧底':'观战的人看不到身份')+'</p>';
   return '<h3 class="mt2">规则设定</h3><button class="btn alt mt" id="bot"'+(here.length>9?' disabled':'')+'>加一个机器人</button>'+
   '<p class="mt">投票前描述几轮</p><div class="seg">'+TALK.map(function(t,i){return b('talks'+i,S.talks===i,t)}).join('')+'</div><p class="note">自动：4 人以下 2 轮，5 人以上 1 轮。</p>'+
+  '<p class="mt">倒计时</p><div class="seg">'+[0,30,60,90].map(function(n){return b('secs'+n,S.secs===n,n?n+' 秒':'关')}).join('')+'</div><p class="note">描述和投票各限这么久，时间到自动进下一步。结果出来 15 秒后自动下一轮。</p>'+
   '<p class="mt">投自己</p><div class="seg">'+b('self0',!S.self,'不可以')+b('self1',S.self,'可以')+'</div><p class="mt">观战的上帝视角</p><div class="seg">'+b('god0',!S.god,'关')+b('god1',S.god,'开')+'</div><p class="note">开了以后，观战的人看得到两个词、谁是卧底和投票，记得叫他们别剧透。</p>';
 }
 function roster(ps,boss){return '<ul class="list mt">'+ps.map(function(p){return '<li class="who"><span><b>'+esc(p.name)+'</b>'+tagOf(p)+(p.watch?'<span class="soft">（观战）</span>':'')+'</span>'+(p.id===S.host?'<em>房主</em>':boss?'<button class="link soft" data-kick="'+p.id+'" aria-label="请走 '+esc(p.name)+'">请走</button>':'')+'</li>'}).join('')+'</ul>'}
