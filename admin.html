@@ -74,12 +74,27 @@ function show(){
       (z.plays.length?'<details id="p'+z.id+'"><summary>成绩</summary><ul>'+z.plays.map(function(p){return '<li class="play"><div><b>'+esc(p.name)+'</b> '+p.score+' / '+z.questions.length+'<br><span class="soft">选了：'+p.answers.map(function(a,i){return esc((z.questions[i].o[a])||'?')}).join('、')+'</span></div><button class="red" data-a="delete_play" data-id="'+p.id+'" data-sure="确定删除">删除</button></li>'}).join('')+'</ul></details>':'')+
       '<div class="bar"><button data-a="'+(z.status==='hidden'?'show':'hide')+'" data-id="'+z.id+'">'+(z.status==='hidden'?'恢复显示':'隐藏')+'</button><button class="red" data-a="delete_quiz" data-id="'+z.id+'" data-sure="确定删除题目和所有成绩">删除题目</button></div></section>'}).join('');
     Object.keys(opened).forEach(function(i){if($(i))$(i).open=true});
+    rooms();
     $('re').onclick=show;
     $('out').onclick=function(){var s=this.getAttribute('data-sure');if(s){this.textContent=s;this.removeAttribute('data-sure');return}keep(null);login()};
     Array.prototype.forEach.call(app.querySelectorAll('[data-a]'),function(b){b.onclick=function(){
       var s=b.getAttribute('data-sure');
       if(s){b.textContent=s;b.removeAttribute('data-sure');return}
       b.disabled=true;act(b.getAttribute('data-a'),b.getAttribute('data-id'));
+    }});
+  });
+}
+/* 谁是卧底的房间 */
+var PHASE={lobby:'等人中',talk:'描述中',vote:'投票中',reveal:'计票完',end:'一局结束'};
+function rooms(close){
+  post('admin_rooms',{p_close:close||null}).then(function(r){
+    if(!r.ok){if(close)fail(r);return}
+    var s=$('rooms');if(!s){s=document.createElement('div');s.id='rooms';app.appendChild(s)}
+    s.innerHTML='<h1 style="margin-top:36px;font-size:22px">谁是卧底的房间</h1>'+(r.data.length?'':'<p style="margin-top:8px">现在没有房间。</p>')+r.data.map(function(x){
+      return '<section class="quiz"><h2>'+esc(x.code)+'，'+(PHASE[x.phase]||'')+'</h2><p class="soft">'+new Date(x.at).toLocaleString('zh-CN')+'</p><p>'+(x.names||[]).map(esc).join('、')+'</p>'+(x.clues?'<p class="soft">描述：'+x.clues.map(esc).join(' / ')+'</p>':'')+'<div class="bar"><button class="red" data-close="'+esc(x.code)+'">关掉房间</button></div></section>'}).join('');
+    Array.prototype.forEach.call(s.querySelectorAll('[data-close]'),function(b){b.onclick=function(){
+      if(!b.getAttribute('data-sure')){b.setAttribute('data-sure','1');b.textContent='确定关掉';return}
+      b.disabled=true;rooms(b.getAttribute('data-close'));
     }});
   });
 }
