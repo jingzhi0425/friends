@@ -273,7 +273,7 @@ function likely(){
   on('n',likely);
 }
 function treat(){
-  draw(top('今天谁请客')+'<h2>谁有份吃？</h2><label class="mt">名字，用空格或逗号隔开<input id="ns" autocomplete="off" value="'+esc(load('eat',''))+'" placeholder="阿明 小美 大头"></label><p class="err" id="e" role="alert"></p><div id="r" role="status"></div><div class="push"><button class="btn" id="n">抽</button></div>');
+  draw(top('今天谁请客')+'<h2>谁有份吃？</h2><label class="mt">名字，用空格或逗号隔开<input id="ns" autocomplete="off" value="'+esc(load('eat',''))+'" placeholder="樱花 威廉 小ben"></label><p class="err" id="e" role="alert"></p><div id="r" role="status"></div><div class="push"><button class="btn" id="n">抽</button></div>');
   on('n',function(){
     var v=$('ns').value,l=v.split(/[\s,，、]+/).filter(Boolean),b=this;
     if(l.length<2){$('e').textContent='至少要两个人，不然就是你请。';return}
