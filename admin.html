@@ -35,42 +35,38 @@ li{border-top:1px solid var(--line);padding:10px 0}
 <script>
 (function(){
 'use strict';
-/* 这里没有任何秘密：真正的权限检查在数据库里，不是管理员的账号什么都拿不到 */
+/* 这里没有任何秘密：真正的权限检查在数据库里，没有管理员密钥什么都拿不到 */
 var API='https://vqtrjarygexiqvhtilyo.supabase.co',KEY='sb_publishable_C9U6BBVIxckVC5M1JeaBPw_ZU8xKAD2';
-var app=document.getElementById('app'),token=null;
-try{token=sessionStorage.getItem('fr_admin')}catch(e){}
+var app=document.getElementById('app'),key=null;
+try{key=localStorage.getItem('fr_admin')}catch(e){}
+/* 从专属链接打开：记住密钥，再从网址栏拿掉，截图时不会露出来 */
+function take(s){var m=/([0-9a-f]{64})\s*$/.exec(s);if(m)keep(m[1]);return !!m}
+if(take(location.hash))history.replaceState(null,'',location.pathname);
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function $(id){return document.getElementById(id)}
-function keep(t){token=t;try{t?sessionStorage.setItem('fr_admin',t):sessionStorage.removeItem('fr_admin')}catch(e){}}
-function post(path,body){
-  var h={apikey:KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
-  return fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return {ok:r.ok,status:r.status,data:j}})},function(){return {ok:false,status:0}});
+function keep(k){key=k;try{k?localStorage.setItem('fr_admin',k):localStorage.removeItem('fr_admin')}catch(e){}}
+function post(fn,body){
+  body.p_key=key;
+  return fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return {ok:r.ok,status:r.status,data:j}})},function(){return {ok:false,status:0}});
 }
 function login(msg){
-  app.innerHTML='<h1>管理员登录</h1><form id="f"><label>邮箱<input id="m" type="email" autocomplete="username" required></label><label>密码<input id="p" type="password" autocomplete="current-password" required></label><p class="msg" role="alert">'+esc(msg||'')+'</p><button class="main">登录</button></form>';
-  $('f').onsubmit=function(e){
-    e.preventDefault();token=null;
-    post('/auth/v1/token?grant_type=password',{email:$('m').value.trim(),password:$('p').value}).then(function(r){
-      if(!r.ok||!r.data||!r.data.access_token)return login(r.status===0?'连不上数据库，换个网络再试。':r.status===429?'试太多次了，等几分钟再试。':'邮箱或密码不对。');
-      keep(r.data.access_token);show();
-    });
-  };
+  app.innerHTML='<h1>友情鉴定所管理</h1><p style="margin-top:12px">请用你的管理员专属链接打开，或把链接贴在这里。</p><form id="f"><label>管理员链接<input id="p" type="password" autocomplete="off" required></label><p class="msg" role="alert">'+esc(msg||'')+'</p><button class="main">进入</button></form>';
+  $('f').onsubmit=function(e){e.preventDefault();take($('p').value)?show():login('这个链接不完整，请重新复制。')};
 }
 function fail(r){
-  if(r.status===401){keep(null);login('登录过期了，请重新登录。')}
-  else if(r.status===403){keep(null);login('这个账号不是管理员。')}
+  if(r.status===401||r.status===403){keep(null);login('这个管理员链接无效，可能已经换过新的。')}
   else if($('msg'))$('msg').textContent='没有成功，检查网络后再试一次。';
-  else login('连不上数据库，换个网络再试。');
+  else{app.innerHTML='<h1>友情鉴定所管理</h1><p class="msg" role="alert">连不上数据库，换个网络再试。</p><button id="re">再试一次</button>';$('re').onclick=show}
 }
-function act(name,id){return post('/rest/v1/rpc/admin_do',{p_action:name,p_id:id||null}).then(function(r){r.ok?show():fail(r)})}
+function act(name,id){return post('admin_do',{p_action:name,p_id:id||null}).then(function(r){r.ok?show():fail(r)})}
 function show(){
   var opened={};Array.prototype.forEach.call(app.querySelectorAll('details[open]'),function(d){opened[d.id]=1});
-  post('/rest/v1/rpc/admin_data',{}).then(function(r){
+  post('admin_data',{}).then(function(r){
     if(!r.ok)return fail(r);
     var d=r.data,plays=d.quizzes.reduce(function(n,z){return n+z.plays.length},0);
     app.innerHTML='<h1>友情鉴定所管理</h1><p class="soft">'+d.quizzes.length+' 份题目，'+plays+' 个成绩</p>'+
     '<p style="margin-top:12px">'+(d.paused?'<b>游戏暂停中</b>，不收新题目和新成绩。':'游戏开放中。')+'</p>'+
-    '<div class="bar"><button class="main" data-a="'+(d.paused?'resume':'pause')+'">'+(d.paused?'重新开放':'暂停游戏')+'</button><button id="re">刷新</button><button id="out">退出登录</button></div><p class="msg" id="msg" role="alert"></p>'+
+    '<div class="bar"><button class="main" data-a="'+(d.paused?'resume':'pause')+'">'+(d.paused?'重新开放':'暂停游戏')+'</button><button id="re">刷新</button><button id="out" data-sure="确定退出？要再用专属链接才能进">在这台设备退出</button></div><p class="msg" id="msg" role="alert"></p>'+
     (d.quizzes.length?'':'<p>还没有人出题。</p>')+
     d.quizzes.map(function(z){
       return '<section class="quiz"><h2>'+esc(z.name)+(z.status==='hidden'?'（已隐藏）':'')+'</h2><p class="soft">'+new Date(z.at).toLocaleString('zh-CN')+'，'+z.plays.length+' 人答过</p>'+
@@ -79,7 +75,7 @@ function show(){
       '<div class="bar"><button data-a="'+(z.status==='hidden'?'show':'hide')+'" data-id="'+z.id+'">'+(z.status==='hidden'?'恢复显示':'隐藏')+'</button><button class="red" data-a="delete_quiz" data-id="'+z.id+'" data-sure="确定删除题目和所有成绩">删除题目</button></div></section>'}).join('');
     Object.keys(opened).forEach(function(i){if($(i))$(i).open=true});
     $('re').onclick=show;
-    $('out').onclick=function(){post('/auth/v1/logout',{}).then(function(){keep(null);login()})};
+    $('out').onclick=function(){var s=this.getAttribute('data-sure');if(s){this.textContent=s;this.removeAttribute('data-sure');return}keep(null);login()};
     Array.prototype.forEach.call(app.querySelectorAll('[data-a]'),function(b){b.onclick=function(){
       var s=b.getAttribute('data-sure');
       if(s){b.textContent=s;b.removeAttribute('data-sure');return}
@@ -87,7 +83,7 @@ function show(){
     }});
   });
 }
-token?show():login();
+key?show():login();
 })();
 </script>
 </body>
