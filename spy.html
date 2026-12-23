@@ -17,7 +17,6 @@
 .who{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .who>span{min-width:0;overflow-wrap:anywhere}
 .who em{flex:none;font-style:normal;font-size:14px;color:var(--soft)}
-.now{font-weight:700}
 .out b{text-decoration:line-through;font-weight:400}
 .say{display:block;margin-top:2px}
 .opt[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);border-color:var(--acc);font-weight:600}
@@ -81,7 +80,7 @@ function home(){
   '<label class="mt2">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p>'+
   '<button class="btn" id="make">开房间</button>'+
   '<label class="mt2">朋友给了房间号？<input id="cd" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="例如 K7PQ2"></label><button class="btn alt mt" id="join">加入房间</button>'+
-  '<h3 class="mt2">怎么玩</h3><ol class="mt"><li>3 到 10 个人，开着群语音最好玩，没有语音也可以打字。</li><li>轮流用一句话描述自己的词，不能直接说出来。</li><li>大家投票，票最多的人出局。平手就没人出局，再来一轮。</li><li>卧底全部出局，平民赢；卧底人数追上平民，卧底赢。</li></ol>');
+  '<h3 class="mt2">怎么玩</h3><ol class="mt"><li>3 到 10 个人，开着群语音最好玩，没有语音也可以打字。</li><li>大家同时写一句话描述自己的词，不能直接说出来。自己交了才看得到别人写的。</li><li>大家投票，票最多的人出局。平手就没人出局，再来一轮。</li><li>卧底全部出局，平民赢；卧底人数追上平民，卧底赢。</li></ol>');
   on('make',function(){
     var n=$('nm').value.trim(),b=this;if(!n){err('先写昵称。');$('nm').focus();return}
     save('name',n);b.disabled=true;err();
@@ -151,11 +150,11 @@ function poll(){
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&screen!=='join'&&screen!=='gone')poll()});
 
-function clueText(c){return c.skip?'（跳过）':c.t?'“'+esc(c.t)+'”':'（用说的）'}
+function clueText(c){return c.skip?'（没写）':c.t?'“'+esc(c.t)+'”':'（用说的）'}
 function cluesOf(id){return S.clues.filter(function(c){return c.id===id}).map(function(c){return '<span class="say">'+(S.round>1?'<span class="soft">第 '+c.r+' 轮</span> ':'')+clueText(c)+'</span>'}).join('')}
 function list(tag){
   var ps=S.players.filter(function(p){return p.playing});
-  return '<ul class="list mt">'+ps.map(function(p){return '<li class="who'+(p.alive?'':' out')+(S.turn===p.id?' now':'')+'"><span><b>'+esc(p.name)+'</b>'+(p.id===S.me?'（你）':'')+cluesOf(p.id)+'</span><em>'+(p.alive?tag(p):(p.gone?'离开了，':'出局，')+(p.spy?'卧底':'平民'))+'</em></li>'}).join('')+'</ul>';
+  return '<ul class="list mt">'+ps.map(function(p){return '<li class="who'+(p.alive?'':' out')+'"><span><b>'+esc(p.name)+'</b>'+(p.id===S.me?'（你）':'')+cluesOf(p.id)+'</span><em>'+(p.alive?tag(p):(p.gone?'离开了，':'出局，')+(p.spy?'卧底':'平民'))+'</em></li>'}).join('')+'</ul>';
 }
 function voteList(){
   if(!S.votes)return '';
@@ -166,7 +165,8 @@ function room(){
   if(!S)return;
   var boss=S.host===S.me,me=S.players.filter(function(p){return p.id===S.me})[0],here=S.players.filter(function(p){return !p.gone}),
       late=here.filter(function(p){return !p.playing}),live=S.phase==='talk'||S.phase==='vote'||S.phase==='reveal';
-  if($('say'))draft=$('say').value;
+  if($('say'))draft=$('say').value;else if(S.phase!=='talk')draft='';
+  var key=[S.phase,S.round,S.phase==='talk'&&me.said].join();
   var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(live?'，第 '+S.round+' 轮':'')+'</span></div>',foot='';
   var wait4='<p class="note">等房主 '+esc(name(S.host))+' ';
   var word=live&&me.playing?'<div class="cert word"><p>'+(me.alive?'你的词':'你出局了，你的词是')+'</p><b>'+esc(S.word)+'</b></div>':'';
@@ -178,11 +178,12 @@ function room(){
     '<h3 class="mt2">'+here.length+' 个人</h3>'+roster(here,boss);
     foot=boss?'<p class="note">'+(here.length<3?'还差 '+(3-here.length)+' 个人就能开始。':here.length>=7?'这局会有 2 个卧底。':'这局会有 1 个卧底。')+'</p><button class="btn mt" id="start"'+(here.length<3?' disabled':'')+'>开始</button>':wait4+'开始。</p>';
   }else if(S.phase==='talk'){
-    var mine=S.turn===S.me;
-    h+='<h2>'+(mine?'轮到你了':'轮到 '+esc(name(S.turn)))+'</h2><div class="mt">'+word+'</div>'+watch;
-    if(mine)h+='<label class="mt">用一句话描述，不能说出这个词<input id="say" maxlength="30" autocomplete="off" value="'+esc(draft)+'"></label><button class="btn mt" id="send">发出去</button><button class="btn alt" id="spoke">我用说的，说完了</button>';
-    h+='<h3 class="mt2">描述</h3>'+list(function(p){return S.turn===p.id?'正在描述':''});
-    if(boss&&!mine)foot='<button class="btn alt" id="skip">跳过 '+esc(name(S.turn))+'</button>';
+    var mine=me.alive&&!me.said,wr=S.players.filter(function(p){return p.alive}),ok=wr.filter(function(p){return p.said}).length,
+        ls='<h3 class="mt2">'+ok+' / '+wr.length+' 人写好了</h3>'+list(function(p){return p.said?'写好了':'还在写'});
+    h+='<h2>'+(mine?'写一句描述':'等大家写完')+'</h2><div class="mt">'+word+'</div>'+watch;
+    if(mine)h+='<label class="mt">大家同时写，交了才看得到别人的<input id="say" maxlength="30" autocomplete="off" value="'+esc(draft)+'"></label><button class="btn mt" id="send">发出去</button><button class="btn alt" id="spoke">我用说的，不打字</button>';
+    h+='<div id="ls">'+ls+'</div>';
+    if(boss&&!mine)foot='<button class="btn alt" id="skip">不等了，直接投票</button>';
   }else if(S.phase==='vote'){
     var al=S.players.filter(function(p){return p.alive}),done=al.filter(function(p){return p.voted}).length;
     h+='<h2>谁是卧底？</h2><p class="mt" role="status">'+done+' / '+al.length+' 人投了</p><div class="mt">'+word+'</div>'+watch;
@@ -204,10 +205,16 @@ function room(){
   if(live&&late.length&&me.playing)foot='<p class="note">'+late.map(function(p){return esc(p.name)}).join('、')+' 在等下一局。</p>'+foot;
   if(S.away&&!boss)foot+='<p class="note mt">房主好像不在了。</p><button class="btn alt mt" id="claim">我来当房主</button>';
   if(boss&&live)foot+='<button class="link mt" id="stop">结束这一局</button>';
-  draw([S.phase,S.round,S.turn===S.me].join(),h+'<p class="err mt" id="e" role="alert"></p><div class="push">'+foot+'</div>');
+  /* 正在打字时只更新名单，不动输入框，拼音才不会被打断 */
+  if($('say')&&key===screen){
+    $('ls').innerHTML=ls;
+    Array.prototype.forEach.call(app.querySelectorAll('button'),function(b){b.disabled=false});
+    return;
+  }
+  draw(key,h+'<p class="err mt" id="e" role="alert"></p><div class="push">'+foot+'</div>');
 
   on('start',function(){act('start')});on('next',function(){act('next')});on('count',function(){act('count')});on('claim',function(){act('claim')});
-  var tn=S.turn;on('skip',function(){act('skip',tn)});
+  var rd=String(S.round);on('skip',function(){act('skip',rd)});
   on('send',function(){var t=$('say').value.trim();if(!t){err('先写一句，或者按“我用说的”。');$('say').focus();return}act('say',t)});
   on('spoke',function(){act('say','')});
   if($('say'))$('say').onkeydown=function(e){if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('send').click()}};
