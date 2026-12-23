@@ -20,6 +20,9 @@
 .seg{display:flex;gap:8px;margin-top:8px}
 .seg button{flex:1;min-width:0;min-height:48px;padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 .seg button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);font-weight:600}
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:0 1 auto;padding:0 14px}
+.seg small{color:var(--soft);font-size:14px;font-weight:400}
 .seg button:disabled{opacity:.5}
 .out b{text-decoration:line-through;font-weight:400}
 .say{display:block;margin-top:2px}
@@ -190,8 +193,8 @@ function room(){
   var key=[S.phase,S.round,S.phase==='talk'&&me.said].join();
   var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(live?'，第 '+S.round+' 轮':'')+'</span></div>'+(due&&live?'<div id="clock"><span></span><i></i></div>':''),foot='';
   var wait4='<p class="note">等房主 '+esc(name(S.host))+' ';
-  var word=live&&me.playing?'<div class="cert word"><p>'+(me.alive?'你的词':'你出局了，你的词是')+'</p><b>'+esc(S.word)+'</b></div>':'';
-  var watch=live&&!me.playing?(me.watch?(S.words?'<div class="cert word"><p>上帝视角，别剧透</p><p class="mt">平民的词</p><b>'+esc(S.words[0])+'</b><p class="mt">卧底的词</p><b>'+esc(S.words[1])+'</b></div>':'<p class="mt">你在观战，看不到大家的词。</p>'):'<p class="mt">这一局已经开始了，下一局你就能一起玩。</p>'):'';
+  var word=live&&me.playing?'<div class="cert word"><p>'+(me.alive?'你的词':'你出局了，你的词是')+(S.theme?'<br>主题：'+esc(S.theme):'')+'</p><b>'+esc(S.word)+'</b></div>':'';
+  var watch=live&&!me.playing?(me.watch?(S.words?'<div class="cert word"><p>上帝视角，别剧透'+(S.theme?'<br>主题：'+esc(S.theme):'')+'</p><p class="mt">平民的词</p><b>'+esc(S.words[0])+'</b><p class="mt">卧底的词</p><b>'+esc(S.words[1])+'</b></div>':'<p class="mt">你在观战，看不到大家的词。</p>'):'<p class="mt">这一局已经开始了，下一局你就能一起玩。</p>'):'';
   var swap=!live||!me.playing?'<button class="btn alt mt" id="eye">'+(me.watch?'我也要玩'+(live?'，下一局加入':''):'我只观战')+'</button>':'';
 
   if(S.phase==='lobby'){
@@ -254,8 +257,9 @@ function room(){
 var TALK=['自动','1 轮','2 轮','3 轮'];
 function rules(here,boss){
   function b(id,on,t,off){return '<button id="'+id+'" data-set="'+id+'" aria-pressed="'+on+'"'+(off?' disabled':'')+'>'+t+'</button>'}
-  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">投票前描述：'+(S.talks?TALK[S.talks]:'自动（4 人以下 2 轮，5 人以上 1 轮）')+'<br>倒计时：'+(S.secs?'描述和投票各 '+S.secs+' 秒':'关')+'<br>'+(S.self?'可以投自己':'不能投自己')+'<br>'+(S.god?'上帝视角开着，观战的人看得到谁是卧底':'观战的人看不到身份')+'</p>';
+  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">主题：'+(esc(S.theme)||'全部随机')+'<br>投票前描述：'+(S.talks?TALK[S.talks]:'自动（4 人以下 2 轮，5 人以上 1 轮）')+'<br>倒计时：'+(S.secs?'描述和投票各 '+S.secs+' 秒':'关')+'<br>'+(S.self?'可以投自己':'不能投自己')+'<br>'+(S.god?'上帝视角开着，观战的人看得到谁是卧底':'观战的人看不到身份')+'</p>';
   return '<h3 class="mt2">规则设定</h3><button class="btn alt mt" id="bot"'+(here.length>9?' disabled':'')+'>加一个机器人</button>'+
+  '<p class="mt">主题</p><div class="seg wrap">'+[['',0]].concat(S.themes||[]).map(function(c){return '<button data-set="theme:'+esc(c[0])+'" aria-pressed="'+(S.theme===c[0])+'">'+(c[0]?esc(c[0])+' <small>'+c[1]+'</small>':'全部随机')+'</button>'}).join('')+'</div><p class="note">开局时从选的主题里随机抽词。数字是有几组词，全部玩过才会重复。</p>'+
   '<p class="mt">投票前描述几轮</p><div class="seg">'+TALK.map(function(t,i){return b('talks'+i,S.talks===i,t)}).join('')+'</div><p class="note">自动：4 人以下 2 轮，5 人以上 1 轮。</p>'+
   '<p class="mt">倒计时</p><div class="seg">'+[0,30,60,90].map(function(n){return b('secs'+n,S.secs===n,n?n+' 秒':'关')}).join('')+'</div><p class="note">描述和投票各限这么久，时间到自动进下一步。结果出来 15 秒后自动下一轮。</p>'+
   '<p class="mt">投自己</p><div class="seg">'+b('self0',!S.self,'不可以')+b('self1',S.self,'可以')+'</div><p class="mt">观战的上帝视角</p><div class="seg">'+b('god0',!S.god,'关')+b('god1',S.god,'开')+'</div><p class="note">开了以后，观战的人看得到两个词、谁是卧底和投票，记得叫他们别剧透。</p>';
