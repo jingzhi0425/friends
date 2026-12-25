@@ -115,7 +115,7 @@ function home(){
   draw('<div class="hero"><h1>友情<br>鉴定所</h1><div class="seal" aria-hidden="true">友</div></div><p class="mt">出 '+ROUND+' 道关于你的题，丢进群里，看谁是亲生的，谁是塑料的。</p>'+
   '<button class="btn mt2" data-go="new">出题考朋友</button>'+
   (mine.length?'<h3 class="mt2">我出的题</h3><div class="mt">'+mine.map(function(m,i){return '<button class="row" data-i="'+i+'"><b>'+esc(m.name)+'的鉴定题</b><span>'+esc(m.at)+' 出的，看排行榜</span></button>'}).join('')+'</div>':'')+
-  '<h3 class="mt2">线上一起玩</h3><div class="mt"><a class="row" href="spy.html" style="color:inherit;text-decoration:none"><b>谁是卧底</b><span>开个房间，每人用自己的手机玩</span></a><a class="row" href="dice.html" style="color:inherit;text-decoration:none"><b>大话骰</b><span>喊几个几，不信就开，可以加机器人</span></a></div>'+
+  '<h3 class="mt2">线上一起玩</h3><div class="mt"><a class="row" href="spy.html" style="color:inherit;text-decoration:none"><b>谁是卧底</b><span>开个房间，每人用自己的手机玩</span></a><a class="row" href="dice.html" style="color:inherit;text-decoration:none"><b>大话骰</b><span>喊几个几，不信就开，可以加机器人</span></a><a class="row" href="like.html" style="color:inherit;text-decoration:none"><b>谁最像我</b><span>猜朋友会选哪个，看谁最懂谁</span></a></div>'+
   '<h3 class="mt2">见面的时候玩</h3><div class="mt"><button class="row" data-go="likely"><b>谁最有可能</b><span>数到三，一起指一个人</span></button>'+
   '<button class="row" data-go="treat"><b>今天谁请客</b><span>输入名字，抽到就认命</span></button></div>');
   each('[data-i]',function(b){b.onclick=function(){var m=mine[+b.getAttribute('data-i')];location.hash=['p',m.id,m.pack,'z'].join('.')}});

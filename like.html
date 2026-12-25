@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-site="friends">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="开个房间，把链接丢进群里，每人用自己的手机玩谁最像我。">
+<title>谁最像我</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23C4261A'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="festival.js"></script>
+<style>
+.code{font-size:44px;line-height:1.2;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.who{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who>span{min-width:0;overflow-wrap:anywhere}
+.who em{flex:none;font-style:normal;font-size:14px;color:var(--soft)}
+.seg{display:flex;gap:8px;margin-top:8px}
+.seg button{flex:1;min-width:0;min-height:48px;padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.seg button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);font-weight:600}
+.seg button:disabled{opacity:.5}
+.out b{text-decoration:line-through;font-weight:400}
+.say{display:block;margin-top:2px}
+.ask{font-size:24px;line-height:1.4;font-weight:700;margin-top:6px;overflow-wrap:anywhere}
+.cert .soft{color:#5D6163}
+.opt[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);border-color:var(--acc);font-weight:600}
+.opt:disabled{opacity:.6}
+.opt small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:0 1 auto;padding:0 14px}
+.seg small{color:var(--soft);font-size:14px;font-weight:400}
+#clock{position:sticky;z-index:2;top:0;margin:0 0 12px;padding:10px 0;background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums}
+#clock i{display:block;height:4px;margin-top:6px;border-radius:2px;background:var(--acc);transform-origin:left}
+#clock.hot span{font-size:24px}
+#net{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);text-align:center;font-size:15px}
+#net:empty{display:none}
+ol{padding-left:22px}
+ol li{padding:6px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="net" role="status"></div>
+<noscript>请开启浏览器的 JavaScript 后再打开。</noscript>
+<script>
+(function(){
+'use strict';
+var API='https://vqtrjarygexiqvhtilyo.supabase.co',KEY='sb_publishable_C9U6BBVIxckVC5M1JeaBPw_ZU8xKAD2';
+var app=document.getElementById('app'),mem={};
+function load(k,d){try{var v=localStorage.getItem('fr_'+k);return v?JSON.parse(v):d}catch(e){return k in mem?mem[k]:d}}
+function save(k,v){mem[k]=v;try{localStorage.setItem('fr_'+k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function $(id){return document.getElementById(id)}
+function on(id,fn){var e=$(id);if(e)e.onclick=fn}
+function each(q,fn){Array.prototype.forEach.call(app.querySelectorAll(q),fn)}
+function rpc(fn,args){
+  var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},9000);
+  return fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c?c.signal:undefined})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(t);return j},function(){clearTimeout(t);return null});
+}
+function copy(text,box){
+  function old(){box.focus();box.select();box.setSelectionRange(0,text.length);try{return document.execCommand('copy')}catch(e){return false}}
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text).then(function(){return true},old);
+  return Promise.resolve(old());
+}
+/* 这台手机的密钥，和谁是卧底共用：重新打开链接还是同一个人 */
+var token=load('spy_key','');
+if(!/^[0-9a-f]{32}$/.test(token)){
+  token='';var by=crypto.getRandomValues(new Uint8Array(16));for(var i=0;i<16;i++)token+=('0'+by[i].toString(16)).slice(-2);
+  save('spy_key',token);
+}
+var MSG={paused:'管理员暂停了游戏，晚点再来。',busy:'现在房间太多了，晚点再试。',full:'房间满了，最多 10 个人。',name:'房间里有人叫这个名字了，换一个。',few:'至少要 2 个人才能开始，可以加机器人。',bad:'昵称要 1 到 12 个字。'};
+var NET='没连上，检查网络后再按一次。';
+
+/* ===== 画面 ===== */
+var code='',S=null,screen='',busy=false,timer=0,fails=0,still=0,due=0,asked=0;
+function draw(key,html){
+  var moved=key!==screen,y=window.pageYOffset,f=document.activeElement&&document.activeElement.id;
+  screen=key;app.innerHTML=html;
+  if(moved){window.scrollTo(0,0);var h=app.querySelector('h1,h2');if(h){h.tabIndex=-1;h.style.outline='none';h.focus()}}
+  else{window.scrollTo(0,y);if(f&&$(f)&&!$(f).disabled)$(f).focus()}
+}
+function err(t){var e=$('e');if(e)e.textContent=t||''}
+function name(id){for(var i=0;i<S.players.length;i++)if(S.players[i].id===id)return S.players[i].name;return '离开的人'}
+function twice(id,label,fn){on(id,function(){if(this.getAttribute('data-sure'))fn();else{this.setAttribute('data-sure','1');this.textContent=label}})}
+
+function home(){
+  S=null;
+  draw('home','<div class="top"><a class="link" href="index.html">友情鉴定所</a></div><div class="hero" style="margin-top:0"><h1>谁最<br>像我</h1><div class="seal" aria-hidden="true">像</div></div>'+
+  '<p class="mt">一个人偷偷选自己的真实答案，其他人猜 TA 选了哪个。看谁最懂谁。</p>'+
+  '<label class="mt2">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p>'+
+  '<button class="btn" id="make">开房间</button>'+
+  '<label class="mt2">朋友给了房间号？<input id="cd" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="例如 K7PQ2"></label><button class="btn alt mt" id="join">加入房间</button>'+
+  '<h3 class="mt2">怎么玩</h3><ol class="mt"><li>2 到 10 个人，每人用自己的手机。越熟的朋友越好玩。</li><li>每一题有一个主角。主角老实选自己会怎么做，其他人同时猜。</li><li>全部人选完就揭晓，猜中的人得 1 分。</li><li>轮流当主角。最后看谁最懂大家，还有每个人最懂 TA 的是谁。</li></ol>');
+  on('make',function(){
+    var n=$('nm').value.trim(),b=this;if(!n){err('先写昵称。');$('nm').focus();return}
+    save('name',n);b.disabled=true;err();
+    rpc('like_create',{p_token:token,p_name:n}).then(function(r){
+      if(r&&r.code){code=r.code;S=null;location.hash=r.code;take(r)}
+      else if($('make')){$('make').disabled=false;err(r?MSG[r.error]||NET:NET)}
+    });
+  });
+  on('join',function(){
+    var c=$('cd').value.toUpperCase().replace(/[^0-9A-Z]/g,'');
+    if(c.length!==5){err('房间号是 5 个字。');$('cd').focus();return}
+    var n=$('nm').value.trim();if(n)save('name',n);location.hash=c;
+  });
+}
+function joinPage(r){
+  S=null;
+  draw('join','<div class="top"><a class="link" href="#">首页</a><span>房间 '+code+'</span></div><h2>'+esc(r.host||'朋友')+'叫你来玩谁最像我</h2><p class="mt">房间里有 '+r.count+' 个人。</p>'+
+  '<label class="mt">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p><div class="push"><button class="btn" id="go">进房间</button></div>');
+  on('go',function(){
+    var n=$('nm').value.trim();if(!n){err('先写昵称。');$('nm').focus();return}
+    save('name',n);$('go').disabled=true;err();var at=code;
+    rpc('like_join',{p_code:code,p_token:token,p_name:n}).then(function(r){
+      if(at!==code)return;
+      if(r&&r.code)return take(r);
+      if(r&&r.error==='gone')return gone();
+      if($('go')){$('go').disabled=false;err(r?MSG[r.error]||NET:NET)}
+    });
+  });
+}
+function gone(){S=null;clearTimeout(timer);draw('gone','<div class="top"><a class="link" href="#">首页</a></div><h2>这个房间不在了</h2><p class="mt">可能大家都离开了，或房间号打错了。</p><div class="push"><a class="btn" href="#" style="text-align:center;text-decoration:none">开一个新房间</a></div>')}
+
+/* ===== 房间 ===== */
+function act(a,arg){
+  if(busy)return;busy=true;err();
+  each('button',function(b){b.disabled=true});
+  var at=code;
+  rpc('like_do',{p_code:code,p_token:token,p_action:a,p_arg:arg===undefined?null:arg}).then(function(r){
+    busy=false;if(at!==code)return;
+    if(r&&r.left){location.hash='';return}
+    if(r&&r.code)return take(r);
+    if(r&&r.error==='gone')return gone();
+    if(r&&r.error==='join'){S=null;return poll()}
+    room();err(r?MSG[r.error]||NET:NET);
+  });
+}
+function take(r){
+  if(S&&S.code===r.code&&r.v<S.v)return room();
+  S=r;still=0;due=r.ends_in==null?0:Date.now()+r.ends_in*1000;room();tick();wait();
+}
+function tick(){
+  if(!S||!due)return;
+  var ms=due-Date.now(),c=$('clock');
+  if(c){
+    var s=Math.max(0,Math.ceil(ms/1000)),show=S.phase==='show';
+    c.firstChild.textContent=!s?'时间到':show?s+' 秒后自动下一题':'还剩 '+s+' 秒';
+    c.lastChild.style.transform='scaleX('+Math.max(0,Math.min(1,ms/1000/(show?12:S.secs)))+')';
+    c.className=s<=5&&!show?'hot':'';
+  }
+  if(ms<(S.phase==='show'?-150:-2150)&&!busy&&asked!==due){asked=due;poll()}
+}
+setInterval(tick,250);
+function wait(){clearTimeout(timer);timer=setTimeout(poll,still>600?10000:2000)}
+function poll(){
+  clearTimeout(timer);
+  if(!code||document.hidden)return;
+  if(busy)return wait();
+  var at=code;
+  rpc('like_state',{p_code:code,p_token:token,p_v:S?S.v:0}).then(function(r){
+    if(at!==code)return;
+    if(!r){fails++;if(fails>1){$('net').textContent='网络断了，正在重新连…';if(!S&&screen==='wait')draw('off','<div class="top"><a class="link" href="#">首页</a></div><h2>连不上房间</h2><p class="mt">你现在的网络连不到游戏，换个网络试试。连上后会自动进去。</p>')}return wait()}
+    fails=0;$('net').textContent='';
+    if(r.error==='gone')return gone();
+    if(r.error==='join'){if(screen!=='join')joinPage(r);return}
+    if(r.same){still++;if(!busy&&S.away!==r.away){S.away=r.away;room()}return wait()}
+    if(busy)return wait();
+    take(r);
+  });
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&screen!=='join'&&screen!=='gone')poll()});
+
+function tagOf(p){return p.id===S.me?'（你）':p.bot?'<span class="soft">（机器人）</span>':''}
+function names(ids){return ids.map(function(i){return esc(name(i))}).join('、')}
+function title(n,t){var p=n/t;return p===1?'亲生的':p>=.75?'穿一条裤子长大':p>=.5?'饭搭子':p>=.25?'塑料友情':'你谁啊'}
+function scores(ps){
+  return '<ul class="list mt">'+ps.slice().sort(function(a,b){return b.score-a.score}).map(function(p){return '<li class="who'+(p.gone?' out':'')+'"><span><b>'+esc(p.name)+'</b>'+tagOf(p)+'</span><em>'+p.score+' 分</em></li>'}).join('')+'</ul>';
+}
+/* 每个主角：谁猜中最多。机器人是乱猜的，不算 */
+function pairs(){
+  var by={},ord=[];
+  S.hist.forEach(function(x){
+    if(!by[x.h]){by[x.h]={};ord.push(x.h)}
+    x.all.forEach(function(i){var c=by[x.h][i]=by[x.h][i]||{n:0,t:0};c.t++;if(x.ok.indexOf(i)>=0)c.n++});
+  });
+  var bots={};S.players.forEach(function(p){if(p.bot)bots[p.id]=1});
+  return ord.map(function(h){
+    var g=Object.keys(by[h]).filter(function(i){return !bots[i]}),best=0,line;
+    g.forEach(function(i){best=Math.max(best,by[h][i].n)});
+    var top=g.filter(function(i){return by[h][i].n===best});
+    if(!g.length)line='只有机器人在猜，不算。';
+    else if(!best)line='没有人猜中过，TA 太难懂了。';
+    else line='最懂 TA 的是 <b>'+names(top)+'</b>，猜中 '+best+' 题。'+(top.length===1?'<br><span class="soft">鉴定结果：'+title(best,by[h][top[0]].t)+'</span>':'');
+    return '<li><b>'+esc(name(h))+'</b><span class="say">'+line+'</span></li>';
+  }).join('');
+}
+function room(){
+  if(!S)return;
+  var boss=S.host===S.me,here=S.players.filter(function(p){return !p.gone}),live=S.phase==='pick'||S.phase==='show',star=S.hero===S.me,hn=live?esc(name(S.hero)):'';
+  var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(live?'，第 '+S.turn+' 题':'')+'</span></div>'+(due&&live?'<div id="clock"><span></span><i></i></div>':''),foot='';
+  var wait4='<p class="note">等房主 '+esc(name(S.host))+' ',start='<button class="btn mt" id="start"'+(here.length<2?' disabled':'')+'>';
+  if(S.note&&(live||S.phase==='end'))h+='<p class="warn" style="margin-bottom:16px" role="status">'+esc(S.note)+'</p>';
+
+  if(S.phase==='lobby'){
+    var url=location.href.split('#')[0].split('?')[0]+'#'+S.code;
+    h+='<h2>等大家进来</h2><p class="mt soft">房间号</p><div class="code">'+S.code+'</div><textarea id="box" class="mt" readonly aria-label="邀请内容">'+esc('来玩谁最像我，看你有多懂我，点进来写个名字就行：'+url)+'</textarea><button class="btn'+(here.length>1?' alt':'')+' mt" id="copy">复制邀请，丢进群里</button>'+
+    '<h3 class="mt2">'+here.length+' 个玩家</h3>'+roster(here,boss)+rules(here,boss);
+    foot=boss?(here.length<2?'<p class="note">还差 1 个玩家，可以加机器人。</p>':'')+start+'开始</button>':wait4+'开始。</p>';
+  }else if(S.phase==='pick'){
+    var done=here.filter(function(p){return p.done}).length,hd=here.some(function(p){return p.id===S.hero&&p.done});
+    h+='<div class="cert"><p class="soft">'+(star?'这题的主角是你':'主角是 '+hn)+'</p><h2 class="ask">'+esc(S.q)+'</h2></div>'+
+    '<p class="mt">'+(star?'老实选你会怎么做，大家在猜你。':'猜 '+hn+' 会选哪个。')+'</p>'+
+    S.o.map(function(o,i){return '<button class="opt" id="o'+(i+1)+'" data-o="'+(i+1)+'" aria-pressed="'+(S.my===i+1)+'">'+esc(o)+'</button>'}).join('')+
+    (S.my?'<p class="note mt">选好了。全部人选完之前都可以改。</p>':due&&star?'<p class="note mt">时间到还没选，就跳过你这题。</p>':'')+
+    (star&&S.swaps<3?'<button class="link mt" id="swap">换一题（还能换 '+(3-S.swaps)+' 次）</button>':'')+
+    '<h3 class="mt2">'+done+' / '+here.length+' 人选好了</h3><ul class="list mt">'+here.map(function(p){return '<li class="who"><span><b>'+esc(p.name)+'</b>'+tagOf(p)+(p.id===S.hero?'<span class="soft">（主角）</span>':'')+'</span><em>'+(p.done?'选好了':'还在想')+'</em></li>'}).join('')+'</ul>';
+    if(boss&&S.my)foot='<button class="btn alt" id="next">不等了，'+(hd?'直接揭晓':'跳过这题')+'</button>';
+  }else if(S.phase==='show'){
+    var a=here.filter(function(p){return p.id===S.hero})[0],ans=a?a.choice:0,ok=here.filter(function(p){return p.id!==S.hero&&p.choice===ans&&ans}),gs=here.filter(function(p){return p.id!==S.hero});
+    if(ans)h+='<div class="cert new"><p class="soft">'+(star?'你':hn)+'：'+esc(S.q)+'</p><div class="stamp">'+esc(S.o[ans-1])+'</div><p class="mt">'+(ok.length?ok.length===gs.length?'全部人都猜中了！':'<b>'+names(ok.map(function(p){return p.id}))+'</b> 猜中了':'没有人猜中，'+(star?'你':'TA')+'藏得很深。')+'</p></div>';
+    h+='<h3 class="mt2">大家猜的</h3><ul class="list mt">'+S.o.map(function(o,i){
+      var w=gs.filter(function(p){return p.choice===i+1});
+      return '<li><b>'+esc(o)+'</b>'+(ans===i+1?'<span class="soft">（正确）</span>':'')+'<span class="say soft">'+(w.length?names(w.map(function(p){return p.id})):'没人选')+'</span></li>'}).join('')+'</ul>'+
+    '<h3 class="mt2">分数</h3>'+scores(here);
+    foot=boss?'<button class="btn" id="next">'+(S.more>0?(due?'不等了，':'')+'下一题':'看结果')+'</button>':due?'':wait4+'按下一题。</p>';
+    foot='<p class="note" style="margin-bottom:12px">'+(S.more>0?'后面还有 '+S.more+' 题。':'这是最后一题。')+'</p>'+foot;
+  }else{
+    var pl=S.players.filter(function(p){return !p.gone}),best=Math.max.apply(null,pl.map(function(p){return p.score}).concat(0)),win=pl.filter(function(p){return p.score===best});
+    h+='<div class="cert new"><h2 class="who" style="justify-content:center">'+(best?'最懂大家的是':'鉴定结果')+'</h2><div class="stamp">'+(best?names(win.map(function(p){return p.id})):'大家都不熟')+'</div>'+(best?'<p class="mt">'+(win.length>1?'各猜中':'一共猜中')+' '+best+' 题</p>':'')+'</div>'+
+    '<h3 class="mt2">分数</h3>'+scores(pl)+
+    (S.hist.length?'<h3 class="mt2">谁最懂谁</h3><ul class="list mt">'+pairs()+'</ul><h3 class="mt2">这局的答案</h3><ul class="list mt">'+S.hist.map(function(x){return '<li><span class="q">'+esc(name(x.h))+'：'+esc(x.q)+'</span><span class="say"><b>'+esc(x.a)+'</b></span><span class="say soft">'+(x.ok.length?names(x.ok)+' 猜中':'没人猜中')+'</span></li>'}).join('')+'</ul>':'')+
+    '<h3 class="mt2">房间里 '+here.length+' 个玩家</h3>'+roster(here,boss)+rules(here,boss);
+    foot=boss?(here.length<2?'<p class="note">至少要 2 个玩家，可以加机器人。</p>':'')+start+'再来一局</button>':wait4+'再开一局。</p>';
+  }
+  if(S.away&&!boss)foot+='<p class="note mt">房主好像不在了。</p><button class="btn alt mt" id="claim">我来当房主</button>';
+  if(boss&&live)foot+='<button class="link mt" id="stop">结束这一局</button>';
+  draw([S.phase,S.turn,S.phase==='pick'?S.qid:''].join(),h+'<p class="err mt" id="e" role="alert"></p><div class="push">'+foot+'</div>');
+
+  on('start',function(){act('start')});on('bot',function(){act('bot')});on('claim',function(){act('claim')});
+  on('next',function(){act('next',S.phase+S.turn)});on('swap',function(){act('swap',String(S.qid))});
+  each('[data-o]',function(b){b.onclick=function(){act('pick',[S.turn,S.qid,b.getAttribute('data-o')].join('-'))}});
+  each('[data-set]',function(b){b.onclick=function(){act('set',b.getAttribute('data-set'))}});
+  twice('leave','再按一次就离开',function(){act('leave')});
+  twice('stop','再按一次，确定结束',function(){act('stop')});
+  on('copy',function(){var b=this;copy($('box').value,$('box')).then(function(ok){b.textContent=ok?'已复制，去群里贴上':'请长按上面的内容复制'})});
+  each('[data-kick]',function(b){b.onclick=function(){if(b.getAttribute('data-sure'))act('kick',b.getAttribute('data-kick'));else{b.setAttribute('data-sure','1');b.textContent='确定请走'}}});
+}
+/* 规则设定：房主可以改，其他人只看 */
+function rules(here,boss){
+  function b(id,on,t){return '<button id="'+id+'" data-set="'+id+'" aria-pressed="'+on+'">'+t+'</button>'}
+  var hu=here.filter(function(p){return !p.bot}).length;
+  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">主题：'+(esc(S.theme)||'全部随机')+'<br>每人当 '+S.rounds+' 次主角，一共 '+hu*S.rounds+' 题<br>倒计时：'+(S.secs?S.secs+' 秒':'关')+'</p>';
+  return '<h3 class="mt2">规则设定</h3><button class="btn alt mt" id="bot"'+(here.length>9?' disabled':'')+'>加一个机器人</button><p class="note mt">机器人不当主角，只会乱猜，用来凑热闹。</p>'+
+  '<p class="mt">每人当几次主角</p><div class="seg">'+[1,2,3,5].map(function(n){return b('rounds'+n,S.rounds===n,n+' 次')}).join('')+'</div><p class="note">现在 '+hu+' 个真人，一共 '+hu*S.rounds+' 题。</p>'+
+  '<p class="mt">主题</p><div class="seg wrap">'+[['',0]].concat(S.themes||[]).map(function(c){return '<button data-set="theme:'+esc(c[0])+'" aria-pressed="'+(S.theme===c[0])+'">'+(c[0]?esc(c[0])+' <small>'+c[1]+'</small>':'全部随机')+'</button>'}).join('')+'</div><p class="note">数字是有几题，全部出过才会重复。</p>'+
+  '<p class="mt">倒计时</p><div class="seg">'+[0,15,30,60].map(function(n){return b('secs'+n,S.secs===n,n?n+' 秒':'关')}).join('')+'</div><p class="note">时间到就揭晓。主角没选的话跳过那题。揭晓 12 秒后自动下一题。</p>';
+}
+function roster(ps,boss){return '<ul class="list mt">'+ps.map(function(p){return '<li class="who"><span><b>'+esc(p.name)+'</b>'+tagOf(p)+'</span>'+(p.id===S.host?'<em>房主</em>':boss?'<button class="link soft" data-kick="'+p.id+'" aria-label="请走 '+esc(p.name)+'">请走</button>':'')+'</li>'}).join('')+'</ul>'}
+
+function route(){
+  var c=location.hash.slice(1).toUpperCase().replace(/[^0-9A-Z]/g,'');
+  if(c&&S&&S.code===c)return;
+  clearTimeout(timer);code=c;S=null;busy=false;due=0;fails=0;still=0;$('net').textContent='';
+  if(!c)return home();
+  if(c.length!==5)return gone();
+  draw('wait','<div class="top"><a class="link" href="#">首页</a></div><h2>正在进房间…</h2>');poll();
+}
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+</body>
+</html>
