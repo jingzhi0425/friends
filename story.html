@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-site="friends">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="开个房间，把链接丢进群里，每人用自己的手机玩剧本杀。">
+<title>剧本杀</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23C4261A'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="festival.js"></script>
+<style>
+.code{font-size:44px;line-height:1.2;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.who{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who>span{min-width:0;overflow-wrap:anywhere}
+.who em{flex:none;font-style:normal;font-size:14px;color:var(--soft)}
+.seg{display:flex;gap:8px;margin-top:8px}
+.seg button{flex:1;min-width:0;min-height:48px;padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.seg button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);font-weight:600}
+.seg button:disabled{opacity:.5}
+.out b{text-decoration:line-through;font-weight:400}
+.say{display:block;margin-top:2px}
+.opt[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);border-color:var(--acc);font-weight:600}
+.opt:disabled{opacity:.6}
+.opt small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.card{background:var(--card);color:var(--ink);border-radius:14px;padding:16px 20px}
+.card summary{font-size:17px;font-weight:600}
+.card p+p{margin-top:10px}
+.bad{margin-top:14px;padding:12px 14px;border:2px solid var(--seal);border-radius:10px;background:#FFF;color:#171819}
+.bad b{color:var(--seal)}
+.key{border-left:4px solid var(--seal);padding:4px 0 4px 14px;margin-top:12px}
+.tab{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.tab th,.tab td{padding:9px 4px;border-top:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
+.tab thead th{border-top:0;font-size:14px;color:var(--soft)}
+.tab tbody th{font-weight:600}
+.tab .thief th,.tab .thief td{border-top:2px solid var(--acc);font-weight:600}
+.qs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.qs button{min-height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:10px;background:none;color:inherit;font-size:15px}
+.qs button:disabled{opacity:.45}
+.chat{display:flex;gap:8px;margin-top:12px}
+.chat input{flex:1;min-width:0;margin:0}
+.chat button{flex:none;width:76px;min-height:52px}
+#clock{position:sticky;z-index:2;top:0;margin:0 0 12px;padding:10px 0;background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums}
+#clock i{display:block;height:4px;margin-top:6px;border-radius:2px;background:var(--acc);transform-origin:left}
+#clock.hot span{font-size:24px}
+#net{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);text-align:center;font-size:15px}
+#net:empty{display:none}
+ol{padding-left:22px}
+ol li{padding:6px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="net" role="status"></div>
+<noscript>请开启浏览器的 JavaScript 后再打开。</noscript>
+<script>
+(function(){
+'use strict';
+var API='https://vqtrjarygexiqvhtilyo.supabase.co',KEY='sb_publishable_C9U6BBVIxckVC5M1JeaBPw_ZU8xKAD2';
+var app=document.getElementById('app'),mem={};
+function load(k,d){try{var v=localStorage.getItem('fr_'+k);return v?JSON.parse(v):d}catch(e){return k in mem?mem[k]:d}}
+function save(k,v){mem[k]=v;try{localStorage.setItem('fr_'+k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function $(id){return document.getElementById(id)}
+function on(id,fn){var e=$(id);if(e)e.onclick=fn}
+function each(q,fn){Array.prototype.forEach.call(app.querySelectorAll(q),fn)}
+function rpc(fn,args){
+  var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},9000);
+  return fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c?c.signal:undefined})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(t);return j},function(){clearTimeout(t);return null});
+}
+function copy(text,box){
+  function old(){box.focus();box.select();box.setSelectionRange(0,text.length);try{return document.execCommand('copy')}catch(e){return false}}
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text).then(function(){return true},old);
+  return Promise.resolve(old());
+}
+/* 这台手机的密钥，和谁是卧底共用：重新打开链接还是同一个人 */
+var token=load('spy_key','');
+if(!/^[0-9a-f]{32}$/.test(token)){
+  token='';var by=crypto.getRandomValues(new Uint8Array(16));for(var i=0;i<16;i++)token+=('0'+by[i].toString(16)).slice(-2);
+  save('spy_key',token);
+}
+var MSG={paused:'管理员暂停了游戏，晚点再来。',busy:'现在房间太多了，晚点再试。',full:'房间满了，最多 10 个人。',name:'房间里有人叫这个名字了，换一个。',few:'至少要 2 个人才能开始，可以加机器人。',bad:'昵称要 1 到 12 个字。'};
+var NET='没连上，检查网络后再按一次。';
+
+/* ===== 剧本 =====
+   每局由数据库抽：谁做的、每人几点离开（T）、穿什么（F）、手上沾到什么（H）。剧本里不能写死这三样。
+   {n} 角色名 {t} 时间 {h} 手上的东西 {w} 怎么弄到的 {y} 穿着
+   R：n 名字，pub 大家都知道的事，sec 秘密，x 行李里的证据，ans 秘密公开后的回答，why 如果是 TA 做的，为什么 */
+var TALES=[null,
+{title:'除夕夜的红包',kind:'搞笑',lead:'阿公的大红包不见了，全家人都有秘密。',
+ intro:'除夕夜，全家在阿公家吃年夜饭。7:50 阿公还看过抽屉里的大红包，9:00 再打开，红包不见了。门锁好好的，没有外人进来过。那段时间，在场的六个人都离开过客厅一次。红包就是其中一个人拿的。',
+ T:['','8:00','8:20','8:40'],F:['','拖鞋','袜子'],Y:['','穿着拖鞋','没穿鞋，只穿袜子'],H:['','金粉','花生粉','香灰'],W:['','帮忙写春联弄到的','偷吃花生糖弄到的','帮阿嬷点香弄到的'],
+ from:'客厅',thief:'小偷',did:'拿红包的是',ask:'是谁拿了红包？',bad:'红包是你拿的。',good:'红包不是你拿的。',won:'破案了',lost:'小偷跑了',
+ kf:['','阿公房间的地上有拖鞋的鞋印。','阿公房间的地上有袜子的脚印，没有鞋印。'],ks:'抽屉的把手上沾到一点{h}。',kt:'隔壁的 uncle 说，{t} 左右看到阿公房间的灯亮了一下。',
+ cf:['','{n}整晚穿着拖鞋走来走去。','{n}的拖鞋一直放在门口，整晚只穿袜子。'],cs:'{n}的杯子上沾到{h}，应该是{w}。',ct:'阿嬷记得，{t} 左右{n}不在客厅。',
+ place:{f:['玄关','看大家的鞋子'],s:['厨房','看谁的杯子沾到什么'],t:['客厅','问阿嬷谁几点不在'],x:['客房','翻大家的行李，会看到秘密']},
+ af:['','我穿拖鞋啊。','我没穿鞋，只穿袜子。'],as:'手上？没留意，大家都有帮忙嘛。',ax:'这个跟红包没关系，我不方便讲。',
+ truth:'{t} 左右，{n}{y}走进阿公的房间，手上的{h}沾到了抽屉。为什么要拿？{why}',
+ twist:'阿公听完没有生气，叫大家打开红包。里面没有钱，只有一张旧的全家福，背面写着：“钱会花完，人齐就好。”',
+ R:[null,
+ {n:'大伯阿发',pub:'做生意的，过年最爱讲投资，逢人就说今年会发。',sec:'你的生意其实亏了，天天有人打电话来追钱。那晚你就是躲到外面接追债的电话，全家都还不知道。',x:'大伯的公事包里有一封追债信。通话记录显示，{t} 有人打来催他还钱。',ans:'好啦好啦，我生意亏了，出去接追债的电话。千万别让阿公知道。',why:'想先拿去还一点债，打算过完年再偷偷放回去。'},
+ {n:'大伯母美凤',pub:'爱面子，今晚的盆菜她说是自己煮了两天的。',sec:'盆菜根本是从酒楼买的。那晚你是偷偷把酒楼的盒子拿去后巷丢。',x:'大伯母的袋子里有酒楼的收据，后巷的邻居说，{t} 看到她在丢盒子。',ans:'盆菜是买的，可以了吧！我只是出去丢盒子，不要讲出去。',why:'买盆菜花太多钱，不敢跟大伯讲，想拿红包补回来。'},
+ {n:'二姑丽珠',pub:'每年都被催婚，今年说自己专心工作，没有对象。',sec:'你其实已经偷偷订婚了，怕被大家问到天亮。那晚你躲起来跟未婚夫视频。',x:'二姑的化妆包里有一枚订婚戒指。平板上还留着 {t} 的视频通话。',ans:'我订婚了啦！那时候在跟他视频。先别讲，不然今晚不用睡。',why:'想先拿来付婚宴的订金，不好意思开口问阿公。'},
+ {n:'小叔阿杰',pub:'在大公司上班，亲戚都说他最有出息。',sec:'你三个月前就辞职了，一直没敢讲。那晚你是出去回一个面试的电话。',x:'小叔的背包里有一封离职信，日历上写着：{t}，回面试电话。',ans:'我辞职了，那时候在讲面试的事。拜托，让我自己跟阿嬷说。',why:'三个月没有收入，房租快交不出来了。'},
+ {n:'表哥志明',pub:'拍短视频的，整晚拿着手机，说只是拍来留念。',sec:'你整晚都在偷偷直播全家吃年夜饭，有两千多人在看。那晚你是出去换电池。',x:'表哥的相机包里有直播记录：{t} 画面断了十分钟，留言都在问阿公去哪里了。',ans:'对，我在直播……那时候出去换电池。观众都很喜欢阿嬷。',why:'想拍一个“红包不见了”的整人视频，结果事情闹大，不敢承认。'},
+ {n:'表妹小慧',pub:'大学生，今晚带了一个很大的行李箱，说里面都是课本。',sec:'行李箱里是一只你偷养的猫，阿嬷对猫敏感。那晚你是去喂猫。',x:'表妹的行李箱里没有课本，只有猫粮和猫毛，还有一张喂猫时间表，{t} 那格打了勾。',ans:'有一只猫……我去喂它而已。它很乖，不要告诉阿嬷。',why:'猫生病了要动手术，钱不够，又不敢讲自己养了猫。'}]},
+
+{title:'雾山酒店的最后一晚',kind:'悬疑',lead:'大雾封山，酒店老板死在办公室，凶手还在里面。',
+ intro:'山上起了大雾，路封了，雾山酒店里只剩下六个人。老板说好明天就把酒店卖掉。晚上 9:50，还有人看到他在办公室喝茶。11:00，他被发现死在办公桌前，茶里有毒，用的是酒店仓库里的老鼠药，谁都拿得到。外面的人上不来，六个人在那段时间都离开过大厅一次。凶手就在他们之中。',
+ T:['','10:00','10:20','10:40'],F:['','皮鞋','布拖鞋'],Y:['','穿着皮鞋','穿着酒店的布拖鞋'],H:['','红酒','蜡油','炭灰'],W:['','晚餐时打翻酒杯弄到的','停电时帮忙点蜡烛弄到的','帮忙给壁炉加炭弄到的'],
+ from:'大厅',thief:'凶手',did:'凶手是',ask:'谁是凶手？',bad:'老板是你杀的。',good:'老板不是你杀的。',won:'破案了',lost:'凶手逃了',
+ kf:['','办公室的地毯上有皮鞋的鞋印。','办公室的地毯上有布拖鞋的印子。'],ks:'老板的茶杯柄上沾到一点{h}。',kt:'守门的 uncle 说，{t} 左右听到办公室里有人在讲话。',
+ cf:['','{n}整晚都穿着皮鞋，走路很大声。','{n}的皮鞋放在房间里，整晚穿着酒店的布拖鞋。'],cs:'{n}的袖口沾到{h}，应该是{w}。',ct:'柜台的登记簿写着，{t} 左右{n}离开了大厅。',
+ place:{f:['走廊','看大家的鞋子'],s:['洗衣房','看谁的衣服沾到什么'],t:['柜台','查登记簿，看谁几点离开'],x:['客人的房间','翻大家的行李，会看到秘密']},
+ af:['','我穿皮鞋，整晚没换过。','我穿酒店的布拖鞋，比较舒服。'],as:'袖口？停电那么乱，我没留意。',ax:'我去做什么，跟老板的死没有关系。',
+ truth:'{t} 左右，{n}{y}走进办公室，趁老板转身时把药放进茶里，手上的{h}沾到了茶杯。为什么？{why}',
+ twist:'天亮后，雾散了。大家在老板的抽屉里找到一封没寄出的信：“这间酒店欠了很多人。明天签完字，我会一个一个去道歉。”再等一个晚上，一切都会不一样。',
+ R:[null,
+ {n:'投资人老周',pub:'明天要买下酒店的人，出手很大方，请大家喝酒。',sec:'你的公司早就破产了，根本没有钱买酒店。那晚你是出去打电话求人借钱。',x:'老周的皮箱里有一份破产通知。通话记录显示，{t} 他打给三个朋友借钱。',ans:'我没钱了，行了吧。我那时候在打电话求人，没有人肯借。',why:'老板发现你没有钱，说要告你诈骗，让你坐牢。'},
+ {n:'作家沈曼',pub:'畅销书作家，说来山上找灵感，一直在写笔记。',sec:'你最红的那本书是抄来的。那晚你是去后院烧掉原来的稿子。',x:'沈曼的房间里有半张烧过的旧稿纸，清洁阿姨说，{t} 看到后院有火光。',ans:'那本书不是我写的。我去烧稿子，我怕了十年，够了。',why:'老板就是那本书真正的作者，他说要把事情公开。'},
+ {n:'林医生',pub:'说自己来度假，老板倒下时是第一个冲过去的。',sec:'你因为一次手术失误，已经被停牌了。那晚你是出去回律师的电话。',x:'林医生的公文包里有一封停牌通知，上面用笔写着：{t}，打给律师。',ans:'我已经不是医生了。那时候我在跟律师讲电话。',why:'手术中去世的病人就是老板的太太，他认出了你，说不会放过你。'},
+ {n:'歌手阿May',pub:'以前很红，正准备复出，晚餐时怎样都不肯唱歌。',sec:'你的嗓子坏了，这几年表演都是对嘴。那晚你是去偷偷打喉咙的针。',x:'阿May的化妆箱里有喉咙的药和针筒，药单上写着 {t} 用过一次。',ans:'我唱不了了，那时候在打针。请你们不要讲出去。',why:'老板录下了你对嘴的证据，一直拿来勒索你。'},
+ {n:'厨师老莫',pub:'在酒店做了二十年，大家都说他最忠心。',sec:'你一直把酒窖里的好酒偷偷拿去卖。那晚你是去酒窖搬酒。',x:'老莫的床底下有六瓶酒窖的酒，酒窖的门锁记录是 {t}。',ans:'酒是我拿的。二十年没加过薪，我拿几瓶怎么了？',why:'老板查到酒是你偷的，说天一亮就报警。'},
+ {n:'背包客小高',pub:'自称旅行博主，可是整天在问酒店以前的事。',sec:'你其实是记者，来查这间酒店十年前的火灾。那晚你是去档案室翻资料。',x:'小高的背包里有记者证，还有火灾的旧剪报，档案室的借阅单写着 {t}。',ans:'我是记者。那时候我在档案室，我只是想找出真相。',why:'你的姐姐死在那场火灾里，而老板当年锁上了逃生门。'}]},
+
+{title:'第七封信',kind:'温情',lead:'十年后的同学会，时间囊里少了一封信。',
+ intro:'毕业十年，六个老同学回到旧学校，挖出当年埋的时间囊。里面有七封信，第七封是小雨写的，她毕业前突然转学，再也没有人联络得上她。大家说好先吃饭，再一起打开。6:50 信还在课室的铁盒里，8:00 回来，小雨的信不见了。那段时间，六个人都离开过食堂一次。拿走信的，就是其中一个。',
+ T:['','7:00','7:20','7:40'],F:['','球鞋','凉鞋'],Y:['','穿着球鞋','穿着凉鞋'],H:['','粉笔灰','奶油','蓝墨水'],W:['','在黑板上写字弄到的','帮忙切蛋糕弄到的','签纪念册弄到的'],
+ from:'食堂',thief:'拿信的人',did:'拿走信的是',ask:'是谁拿走了小雨的信？',bad:'信是你拿走的。',good:'信不是你拿的。',won:'找到了',lost:'没找到',
+ kf:['','课室的地上有球鞋的鞋印。','课室的地上有凉鞋的鞋印。'],ks:'铁盒的盖子上沾到一点{h}。',kt:'校工说，{t} 左右看到课室的灯亮了一下。',
+ cf:['','{n}今晚穿球鞋，说等下要去篮球场。','{n}今晚穿凉鞋，一直说脚有点冷。'],cs:'{n}碰过的相簿上沾到{h}，应该是{w}。',ct:'合照的时间显示，{t} 左右{n}不在食堂。',
+ place:{f:['校门口','看大家的鞋子'],s:['图书馆','看谁碰过的相簿沾到什么'],t:['食堂','看合照里谁不在'],x:['旧储物柜','翻大家的包包，会看到秘密']},
+ af:['','我穿球鞋啊。','我穿凉鞋，今天比较热。'],as:'手上？没留意，吃蛋糕的时候那么乱。',ax:'我不想讲，不过跟信没有关系。',
+ truth:'{t} 左右，{n}{y}回到课室，打开铁盒，手上的{h}沾到了盖子。为什么要拿走？{why}',
+ twist:'大家最后一起打开那封信。小雨写着：“谢谢你们陪过我，我从来没有生气。十年后，记得打给我。”下面是一个电话号码。那晚，电话响了三声，有人接了。',
+ R:[null,
+ {n:'班长国伟',pub:'现在是老师，当年每次考试都第一名。',sec:'当年的毕业考，你偷看过试卷。那晚你是去办公室，想找出那份旧试卷丢掉。',x:'国伟的包包里有一份发黄的毕业考试卷，办公室的保安说 {t} 见过他。',ans:'我作弊过。那时候我去找那份试卷，想把它丢掉。',why:'小雨当年知道你作弊，你怕她写在信里。'},
+ {n:'佩珊',pub:'当年的校花，说自己在国外做模特儿，明天就飞走。',sec:'你其实一直在家乡卖保险，没有出过国。那晚你是出去接客户的电话。',x:'佩珊的包包里全是保险单，手机上有一个 {t} 的客户来电。',ans:'我没有做模特儿，我卖保险。那时候在跟客户讲电话。',why:'当年是你带头不理小雨的，你怕大家看到信以后怪你。'},
+ {n:'文杰',pub:'以前最安静的一个，今晚一直问有没有小雨的消息。',sec:'你当年偷偷喜欢小雨，一直没说。那晚你是去旧座位，找以前刻在桌上的字。',x:'文杰的钱包里有一张小雨的旧照片，后面写着：{t}，去看看那张桌子。',ans:'我以前喜欢她。我去看我们的旧桌子而已，不要笑我。',why:'你当年给小雨写过一封情书，她没有回。你想自己先看答案。'},
+ {n:'阿龙',pub:'当年的跑步冠军，现在开健身房，说下个月要跑马拉松。',sec:'你的膝盖早就受伤了，不能再跑。那晚你是出去吃止痛药。',x:'阿龙的袋子里有膝盖手术的报告，止痛药盒上写着 {t} 吃过。',ans:'我不能跑了，马拉松是骗你们的。那时候我去吃药。',why:'当年是你弄坏了小雨最喜欢的相机，却一直没有承认。'},
+ {n:'美玲',pub:'班上的开心果，今晚笑得比谁都大声。',sec:'你上个月刚离婚，还没告诉任何人。那晚你是躲起来哭。',x:'美玲的手提包里有离婚文件和很多用过的纸巾，她给妹妹的信息写着：{t}，我撑不住了。',ans:'我离婚了。我只是出去哭一下，不想破坏大家的心情。',why:'小雨当年跟你讲过一个秘密，你却说了出去。你怕她还在恨你。'},
+ {n:'子豪',pub:'说自己做小生意，可是今晚一直拿着一支笔。',sec:'你其实在拍纪录片，那支笔是录音笔，大家都不知道自己被录了。那晚你是出去换电池。',x:'子豪的外套里有一支录音笔，录音在 {t} 停过十分钟。',ans:'我在录音，想拍我们的故事。那时候出去换电池，对不起。',why:'你觉得那封信是纪录片最好的结局，想先拍下来再放回去。'}]},
+
+{title:'夜市的秘方',kind:'搞笑',lead:'比赛前一晚，叻沙档的秘方被偷了。',
+ intro:'夜市最红的叻沙档，明天要参加全国比赛。6:50，阿嬷把写着秘方的旧簿子放进收银台的铁盒。8:00 要用的时候，簿子不见了。那天晚上人很多，可是走得进档口的只有六个人，而且每个人都离开过炉边一次。秘方就是其中一个人拿的。',
+ T:['','7:00','7:20','7:40'],F:['','水靴','拖鞋'],Y:['','穿着水靴','穿着拖鞋'],H:['','辣椒油','面粉','椰浆'],W:['','帮忙炒辣椒弄到的','帮忙搓鱼丸弄到的','帮忙倒椰浆弄到的'],
+ from:'炉边',thief:'小偷',did:'拿秘方的是',ask:'是谁拿了秘方？',bad:'秘方是你拿的。',good:'秘方不是你拿的。',won:'破案了',lost:'小偷跑了',
+ kf:['','收银台旁边有水靴的鞋印。','收银台旁边有拖鞋的鞋印。'],ks:'铁盒上沾到一点{h}。',kt:'对面卖榴莲的 uncle 说，{t} 左右看到收银台那边有人影。',
+ cf:['','{n}今晚穿水靴，说地上太湿。','{n}今晚穿拖鞋，还差点滑倒。'],cs:'{n}的围裙上沾到{h}，应该是{w}。',ct:'等位的客人记得，{t} 左右{n}不在炉边。',
+ place:{f:['洗碗的地方','看大家的鞋子'],s:['挂围裙的地方','看谁的围裙沾到什么'],t:['客人的桌子','问客人谁几点不在'],x:['罗里后面','翻大家的袋子，会看到秘密']},
+ af:['','我穿水靴啊，地上那么湿。','我穿拖鞋，夜市嘛。'],as:'围裙？全部人的都很脏啦。',ax:'我有自己的事，跟秘方没有关系。',
+ truth:'{t} 左右，{n}{y}走到收银台，打开铁盒，手上的{h}沾到了盒子。为什么要拿？{why}',
+ twist:'簿子找回来了，大家忍不住打开看。每一页都是空白的，只有最后一页写着：“哪里有秘方？每天早上四点起来煮而已。”第二天，阿嬷拿了冠军。',
+ R:[null,
+ {n:'女婿大明',pub:'负责收钱，算钱很快，人也很老实。',sec:'你每个星期都偷偷买彩票，太太不知道。那晚你是出去对号码。',x:'大明的裤袋里有一叠彩票，最上面那张写着：{t}，开彩。',ans:'我去对彩票而已，没有中。千万不要告诉我老婆。',why:'买彩票欠了朋友钱，有人出高价要买这本秘方。'},
+ {n:'孙女小敏',pub:'读营养学，整天说叻沙太油，要大家喝白开水。',sec:'你在跟隔壁档老板的儿子谈恋爱，两家是死对头。那晚你是去见他。',x:'小敏的手机亮了一下，是隔壁档的儿子发来的：{t}，老地方见。',ans:'对，我跟他在一起。我们只是喝杯糖水，不要告诉阿嬷。',why:'想偷偷改成少油的版本，让阿嬷比赛时吓一跳。'},
+ {n:'学徒阿弟',pub:'跟了阿嬷三年，每天最早来，最晚走。',sec:'你想自己出去开档，还没敢讲。那晚你是去看一个出租的档口。',x:'阿弟的袋子里有一份档口的租约，房东写着：{t} 来看过。',ans:'我想自己开档……我去看位子而已，还没决定。',why:'想自己开档，可是阿嬷一直说你还没学到最重要的那一步。'},
+ {n:'食评人大嘴',pub:'网上很红的食评人，说自己最会吃辣。',sec:'你一吃辣就过敏，每次都是假装吃。那晚你是躲起来吃过敏药。',x:'大嘴的相机包里有一排过敏药，盒子上写着 {t} 吃了两粒。',ans:'我不能吃辣，可以了吧？那时候我在吃药，脸都肿了。',why:'想抢先把秘方拍成视频，一定会爆红。'},
+ {n:'供货的陈姐',pub:'卖虾膏给阿嬷二十年，每次都说是最好的货。',sec:'你最近把虾膏换成了便宜货。那晚你是去罗里上换标签。',x:'陈姐的袋子里有一卷假标签，罗里的记录器显示 {t} 后门打开过。',ans:'虾膏是换过了，成本涨太多嘛。我会赔给她的。',why:'怕阿嬷照着秘方一对，就发现虾膏的味道不对。'},
+ {n:'隔壁档老黄',pub:'也卖叻沙，跟阿嬷吵了三十年，今晚说是来借盐。',sec:'你偷偷喜欢阿嬷三十年了。那晚你是去买花，买了又不敢送。',x:'老黄的篮子底下藏着一束花，花店的单子写着 {t}。',ans:'花是要送给她的……三十年了，你叫我怎么开口？',why:'输了三十年不甘心，想知道自己到底差在哪里。'}]}
+];
+var X=TALES[1],T=X.T,F=X.F,H=X.H,R=X.R;
+var ASK={t:'几点离开的？',f:'穿什么走的？',s:'手上沾到什么？',x:'出去做什么？'};
+function useTale(){X=TALES[S.cur]||TALES[1];T=X.T;F=X.F;H=X.H;R=X.R}
+function fill(s,v){return s.replace(/\{(\w+)\}/g,function(m,k){return v[k]})}
+function keyText(k){return k.k==='f'?X.kf[k.x]:k.k==='s'?fill(X.ks,{h:H[k.x]}):fill(X.kt,{t:T[k.x]})}
+function clueText(c){
+  var v={n:R[c.r].n,t:T[c.x],h:H[c.x],w:X.W[c.x]};
+  return fill(c.k==='t'?X.ct:c.k==='f'?X.cf[c.x]:c.k==='s'?X.cs:R[c.r].x,v);
+}
+function answer(a){return a.k==='t'?'我大概 '+T[a.x]+' 离开过一下。':a.k==='f'?X.af[a.x]:a.k==='s'?X.as:a.x?R[a.r].ans:X.ax}
+
+/* ===== 画面 ===== */
+var code='',S=null,screen='',busy=false,timer=0,fails=0,still=0,due=0,asked=0,roleOpen=true;
+function draw(key,html){
+  var moved=key!==screen,y=window.pageYOffset,f=document.activeElement&&document.activeElement.id;
+  screen=key;app.innerHTML=html;
+  if(moved){window.scrollTo(0,0);var h=app.querySelector('h1,h2');if(h){h.tabIndex=-1;h.style.outline='none';h.focus()}}
+  else{window.scrollTo(0,y);if(f&&$(f)&&!$(f).disabled)$(f).focus()}
+}
+function err(t){var e=$('e');if(e)e.textContent=t||''}
+function name(id){for(var i=0;i<S.players.length;i++)if(S.players[i].id===id)return S.players[i].name;return '离开的人'}
+function twice(id,label,fn){on(id,function(){if(this.getAttribute('data-sure'))fn();else{this.setAttribute('data-sure','1');this.textContent=label}})}
+
+function home(){
+  S=null;
+  draw('home','<div class="top"><a class="link" href="index.html">友情鉴定所</a></div><div class="hero" style="margin-top:0"><h1>剧本杀</h1><div class="seal" aria-hidden="true">案</div></div>'+
+  '<p class="mt">四个原创剧本，每个人都有秘密。搜证、问话、投票，找出是谁做的。</p>'+
+  '<label class="mt2">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p>'+
+  '<button class="btn" id="make">开房间</button>'+
+  '<label class="mt2">朋友给了房间号？<input id="cd" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="例如 K7PQ2"></label><button class="btn alt mt" id="join">加入房间</button>'+
+  '<h3 class="mt2">怎么玩</h3><ol class="mt"><li>1 到 10 个人都能玩，一局大约 20 到 40 分钟。开着群语音最好玩，没有语音也可以打字。</li><li>每人演一个角色，手机上只看得到自己的剧本。没人演的角色由机器人演，超过六个人的当侦探。一个人玩就是侦探。</li><li>一共三轮。每轮会公布一样犯人留下的痕迹，大家去搜证、问话、讨论。</li><li>犯人的痕迹有三样：穿什么、手上沾到什么、几点。六个人里，只有一个人三样都对得上。</li><li>最后投票，看有没有抓对人。每局的犯人和线索都会重新抽，同一个剧本也可以再玩。</li></ol>');
+  on('make',function(){
+    var n=$('nm').value.trim(),b=this;if(!n){err('先写昵称。');$('nm').focus();return}
+    save('name',n);b.disabled=true;err();
+    rpc('story_create',{p_token:token,p_name:n}).then(function(r){
+      if(r&&r.code){code=r.code;S=null;location.hash=r.code;take(r)}
+      else if($('make')){$('make').disabled=false;err(r?MSG[r.error]||NET:NET)}
+    });
+  });
+  on('join',function(){
+    var c=$('cd').value.toUpperCase().replace(/[^0-9A-Z]/g,'');
+    if(c.length!==5){err('房间号是 5 个字。');$('cd').focus();return}
+    var n=$('nm').value.trim();if(n)save('name',n);location.hash=c;
+  });
+}
+function joinPage(r){
+  S=null;
+  draw('join','<div class="top"><a class="link" href="#">首页</a><span>房间 '+code+'</span></div><h2>'+esc(r.host||'朋友')+'叫你来玩剧本杀</h2><p class="mt">房间里有 '+r.count+' 个人。</p>'+
+  '<label class="mt">你的昵称<input id="nm" maxlength="12" autocomplete="off" value="'+esc(load('name',''))+'"></label><p class="err" id="e" role="alert"></p><p class="note">昵称和你打的字，房间里的人看得到。</p><div class="push"><button class="btn" id="go">进房间</button></div>');
+  on('go',function(){
+    var n=$('nm').value.trim();if(!n){err('先写昵称。');$('nm').focus();return}
+    save('name',n);$('go').disabled=true;err();var at=code;
+    rpc('story_join',{p_code:code,p_token:token,p_name:n}).then(function(r){
+      if(at!==code)return;
+      if(r&&r.code)return take(r);
+      if(r&&r.error==='gone')return gone();
+      if($('go')){$('go').disabled=false;err(r?MSG[r.error]||NET:NET)}
+    });
+  });
+}
+function gone(){S=null;clearTimeout(timer);draw('gone','<div class="top"><a class="link" href="#">首页</a></div><h2>这个房间不在了</h2><p class="mt">可能大家都离开了，或房间号打错了。</p><div class="push"><a class="btn" href="#" style="text-align:center;text-decoration:none">开一个新房间</a></div>')}
+
+/* ===== 房间 ===== */
+function act(a,arg){
+  if(busy)return;busy=true;err();
+  each('button',function(b){b.disabled=true});
+  var at=code;
+  rpc('story_do',{p_code:code,p_token:token,p_action:a,p_arg:arg===undefined?null:arg}).then(function(r){
+    busy=false;if(at!==code)return;
+    if(r&&r.left){location.hash='';return}
+    if(r&&r.code&&a==='say'&&$('say')&&$('say').value.trim()===arg)$('say').value='';
+    if(r&&r.code)return take(r);
+    if(r&&r.error==='gone')return gone();
+    if(r&&r.error==='join'){S=null;return poll()}
+    room();err(r?MSG[r.error]||NET:NET);
+  });
+}
+function take(r){
+  if(S&&S.code===r.code&&r.v<S.v)return room();
+  S=r;still=0;due=r.ends_in==null?0:Date.now()+r.ends_in*1000;room();tick();wait();
+}
+function tick(){
+  if(!S||!due)return;
+  var ms=due-Date.now(),c=$('clock');
+  if(c){
+    var s=Math.max(0,Math.ceil(ms/1000));
+    c.firstChild.textContent=!s?'时间到':'还剩 '+Math.floor(s/60)+':'+('0'+s%60).slice(-2);
+    c.lastChild.style.transform='scaleX('+Math.max(0,Math.min(1,ms/1000/S.secs))+')';
+    c.className=s<=20?'hot':'';
+  }
+  if(ms<-2150&&!busy&&asked!==due){asked=due;poll()}
+}
+setInterval(tick,250);
+function wait(){clearTimeout(timer);timer=setTimeout(poll,still>600?10000:2000)}
+function poll(){
+  clearTimeout(timer);
+  if(!code||document.hidden)return;
+  if(busy)return wait();
+  var at=code;
+  rpc('story_state',{p_code:code,p_token:token,p_v:S?S.v:0}).then(function(r){
+    if(at!==code)return;
+    if(!r){fails++;if(fails>1){$('net').textContent='网络断了，正在重新连…';if(!S&&screen==='wait')draw('off','<div class="top"><a class="link" href="#">首页</a></div><h2>连不上房间</h2><p class="mt">你现在的网络连不到游戏，换个网络试试。连上后会自动进去。</p>')}return wait()}
+    fails=0;$('net').textContent='';
+    if(r.error==='gone')return gone();
+    if(r.error==='join'){if(screen!=='join')joinPage(r);return}
+    if(r.same){still++;if(!busy&&S.away!==r.away){S.away=r.away;room()}return wait()}
+    if(busy)return wait();
+    take(r);
+  });
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&screen!=='join'&&screen!=='gone')poll()});
+
+function actor(r){return S.players.filter(function(p){return p.role===r&&!p.gone})[0]}
+function by(r){var p=actor(r);return p?(p.id===S.me?'你':esc(p.name))+'演':'机器人'}
+function tagOf(p){return (p.id===S.me?'（你）':'')+(S.phase==='lobby'?'':'<span class="soft">（'+(p.role?R[p.role].n:'侦探')+'）</span>')}
+function cap(id){var p=S.players.filter(function(q){return q.id===id})[0];return p?esc(p.name)+(p.role?'（'+R[p.role].n+'）':'（侦探）'):'离开的人'}
+/* 推理表：只填你看得到的线索，不填别人说的话 */
+function sheet(me){
+  var k={};function put(r,f,x){(k[r]=k[r]||{})[f]=x}
+  if(S.feat)S.feat.forEach(function(f,i){['t','f','s'].forEach(function(a){put(i+1,a,f[a])})});
+  if(S.mine&&me.role)['t','f','s'].forEach(function(a){put(me.role,a,S.mine[a])});
+  S.clues.forEach(function(c){put(c.r,c.k==='x'?'t':c.k,c.x)});
+  (S.keys||[]).forEach(function(c){put(0,c.k,c.x)});
+  function row(r,n){var v=k[r]||{};return '<th scope="row">'+n+'</th><td>'+(F[v.f]||'？')+'</td><td>'+(H[v.s]||'？')+'</td><td>'+(T[v.t]||'？')+'</td>'}
+  return '<table class="tab"><thead><tr><th>谁</th><th>脚</th><th>手</th><th>时间</th></tr></thead><tbody>'+[1,2,3,4,5,6].map(function(r){return '<tr>'+row(r,R[r].n+(r===me.role?'（你）':''))+'</tr>'}).join('')+'<tr class="thief">'+row(0,X.thief)+'</tr></tbody></table>';
+}
+function script(me){
+  if(!me.role)return '<p><b>你是侦探。</b>你跟他们没有关系，没有秘密，也不会是'+X.thief+'。</p><p>目标：'+X.ask+'</p>';
+  var r=R[me.role],m=S.mine;
+  return '<p>'+r.pub+'</p><p><b>你的秘密：</b>'+r.sec+'</p><p><b>那晚的你：</b>'+T[m.t]+' 左右离开过'+X.from+'大约十分钟，'+X.Y[m.f]+'，手上沾到'+H[m.s]+'，是'+X.W[m.s]+'。</p>'+
+  (m.bad?'<div class="bad"><b>'+X.bad+'</b>'+r.why+'<br>目标：不要让大家投中你。你可以说谎，也可以把线索藏起来。</div>':'<p><b>'+X.good+'</b>目标：找出是谁，也不要让你的秘密被公开。你可以不讲，也可以说谎，不过会被怀疑。</p>');
+}
+function roleCard(me){return '<details class="card mt" id="rc"'+(roleOpen?' open':'')+'><summary>'+(me.role?'你演 '+R[me.role].n+'，只有你看得到':'你是侦探')+'</summary><div class="mt">'+script(me)+'</div></details>'}
+function clues(){
+  var mine=S.clues.filter(function(c){return !c.pub}),pub=S.clues.filter(function(c){return c.pub});
+  return (mine.length?'<h3 class="mt2">只有你看到的线索</h3><ul class="list mt">'+mine.map(function(c){return '<li>'+clueText(c)+'<br><button class="link" id="p'+c.k+c.r+'" data-share="'+c.k+c.r+'">公开给大家</button></li>'}).join('')+'</ul>':'')+
+  '<h3 class="mt2">公开的线索</h3>'+(pub.length?'<ul class="list mt">'+pub.map(function(c){return '<li>'+clueText(c)+'<span class="say soft">'+cap(c.by)+'找到的</span></li>'}).join('')+'</ul>':'<p class="mt soft">还没有。</p>');
+}
+function askList(){
+  var ns=[1,2,3,4,5,6].filter(function(r){return !actor(r)});if(!ns.length)return '';
+  return '<h3 class="mt2">问机器人'+(S.phase==='play'?'，还能问 '+S.asks_left+' 次':'')+'</h3><p class="note">大家都看得到回答。他们会说谎，要用线索核对。</p><ul class="list mt">'+ns.map(function(r){
+    var as=S.asks.filter(function(a){return a.r===r}),open=S.clues.some(function(c){return c.k==='x'&&c.r===r&&c.pub});
+    return '<li><b>'+R[r].n+'</b><span class="say soft">'+R[r].pub+'</span>'+as.map(function(a){return '<span class="say">'+ASK[a.k]+'“'+answer(a)+'”</span>'}).join('')+
+    (S.phase==='play'?'<div class="qs">'+['f','s','t','x'].map(function(k){
+      var done=as.some(function(a){return a.k===k&&(k!=='x'||a.x===(open?1:0))});
+      return '<button id="q'+k+r+'" data-ask="'+k+r+'"'+(done||!S.asks_left?' disabled':'')+'>'+ASK[k]+'</button>'}).join('')+'</div>':'')+'</li>'}).join('')+'</ul>';
+}
+function talk(){return '<h3 class="mt2">讨论</h3>'+(S.chat.length?'<ul class="list mt">'+S.chat.slice(-30).map(function(c){return '<li><span class="q">'+cap(c.by)+'</span><span class="say">'+esc(c.t)+'</span></li>'}).join('')+'</ul>':'<p class="mt soft">开语音讲，或在这里打字。</p>')}
+/* 正在打字时不动输入框，拼音才不会被打断 */
+function put(key,a,b,chat){
+  if(!chat)return draw(key,a+b);
+  if(key===screen&&$('d1')&&$('say')){
+    var f=document.activeElement&&document.activeElement.id,y=window.pageYOffset,at=$('say').getBoundingClientRect().top;
+    $('d1').innerHTML=a;$('d2').innerHTML=b;$('send').disabled=false;
+    window.scrollTo(0,f==='say'?y+$('say').getBoundingClientRect().top-at:y);
+    if(f&&f!=='say'&&$(f)&&!$(f).disabled)$(f).focus({preventScroll:true});
+    return;
+  }
+  draw(key,'<div id="d1">'+a+'</div><div class="chat"><input id="say" maxlength="80" autocomplete="off" aria-label="说一句话" placeholder="说一句话"><button class="btn alt" id="send">发送</button></div><div id="d2">'+b+'</div>');
+}
+function room(){
+  if(!S)return;
+  useTale();
+  var boss=S.host===S.me,me=S.players.filter(function(p){return p.id===S.me})[0],here=S.players.filter(function(p){return !p.gone}),live=S.phase==='read'||S.phase==='play'||S.phase==='vote';
+  var h='<div class="top"><button class="link" id="leave">离开</button><span>房间 '+S.code+(S.phase==='play'?'，第 '+S.round+' / 3 轮':'')+'</span></div>'+(due&&live?'<div id="clock"><span></span><i></i></div>':''),foot='',chat=false;
+  var wait4='<p class="note">等房主 '+esc(name(S.host))+' ',set=S.phase+S.round,okn=here.filter(function(p){return S.phase==='vote'?p.voted:p.ready}).length;
+  var cast=here.length===1?'你一个人当侦探，六个角色都由机器人演。':S.coop?'全部人当侦探，六个角色都由机器人演。':here.length>6?'六个人演角色，'+(here.length-6)+' 个人当侦探。':here.length===6?'刚好六个人，没有机器人。':'每人演一个角色，另外 '+(6-here.length)+' 个由机器人演。';
+
+  if(S.phase==='lobby'){
+    var url=location.href.split('#')[0].split('?')[0]+'#'+S.code;
+    h+='<h2>等大家进来</h2><p class="mt soft">房间号</p><div class="code">'+S.code+'</div><textarea id="box" class="mt" readonly aria-label="邀请内容">'+esc('来玩剧本杀，点进来写个名字就行：'+url)+'</textarea><button class="btn alt mt" id="copy">复制邀请，丢进群里</button>'+
+    '<h3 class="mt2">'+here.length+' 个玩家</h3>'+roster(here,boss)+rules(boss);
+    foot='<p class="note">'+cast+'</p>'+(boss?'<button class="btn mt" id="start">开始</button>':wait4+'开始。</p>');
+  }else if(S.phase==='read'){
+    h+='<h2>'+X.title+'</h2><p class="mt">'+X.intro+'</p>'+roleCard(me)+
+    '<h3 class="mt2">在场的六个人</h3><ul class="list mt">'+[1,2,3,4,5,6].map(function(r){return '<li><b>'+R[r].n+'</b><span class="soft">（'+by(r)+'）</span><span class="say soft">'+R[r].pub+'</span></li>'}).join('')+'</ul>';
+    foot='<p class="note">'+okn+' / '+here.length+' 人看完了</p><button class="btn mt'+(me.ready?' alt':'')+'" id="ready">'+(me.ready?'等其他人看完…':'我看完了')+'</button>';
+  }else if(S.phase==='play'){
+    chat=true;
+    h+='<h2>第 '+S.round+' 轮</h2>'+S.keys.map(function(k,i){return '<p class="key">'+(i===S.round-1?'<b>新发现：</b>':'')+keyText(k)+'</p>'}).join('')+roleCard(me)+
+    '<h3 class="mt2">搜证，还能搜 '+S.picks+' 次</h3>'+['f','s','t','x'].map(function(k){return '<button class="opt" id="l'+k+'" data-find="'+k+'"'+(!S.picks||!S.more[k]?' disabled':'')+'>'+X.place[k][0]+'<small>'+X.place[k][1]+'，'+(S.more[k]?'还有 '+S.more[k]+' 条线索':'搜完了')+'</small></button>'}).join('')+
+    clues()+'<h3 class="mt2">推理表</h3><p class="note">自动填上你看到的线索。</p>'+sheet(me)+askList()+talk();
+    foot='<p class="note">'+okn+' / '+here.length+' 人准备好了'+(S.picks&&(S.more.t||S.more.f||S.more.s||S.more.x)?'，你还有 '+S.picks+' 次没搜':'')+'</p><button class="btn mt'+(me.ready?' alt':'')+'" id="ready">'+(me.ready?'等其他人…':S.round<3?'好了，下一轮':'好了，去投票')+'</button>';
+  }else if(S.phase==='vote'){
+    chat=true;
+    h+='<h2>'+X.ask+'</h2><p class="mt" role="status">'+okn+' / '+here.length+' 人投了</p>'+[1,2,3,4,5,6].filter(function(r){return r!==me.role}).map(function(r){return '<button class="opt" id="v'+r+'" data-vote="'+r+'" aria-pressed="'+(S.my_vote===r)+'">'+R[r].n+'<small>'+by(r)+'</small></button>'}).join('')+
+    (S.my_vote?'<p class="note mt">全部人投完之前都可以改。</p>':'')+'<h3 class="mt2">'+X.thief+'的痕迹</h3>'+S.keys.map(function(k){return '<p class="key">'+keyText(k)+'</p>'}).join('')+'<h3 class="mt2">推理表</h3>'+sheet(me)+clues()+askList()+talk();
+  }else{
+    var c=S.culprit,hit=S.top===c,k={};S.keys.forEach(function(x){k[x.k]=x.x});
+    h+='<div class="cert new"><p>'+(S.top?'大家投了 '+R[S.top].n:'票数一样，没有结果')+'</p><div class="stamp">'+(hit?X.won:S.top?'猜错人了':X.lost)+'</div><p class="mt">'+X.did+' <b>'+R[c].n+'</b>（'+by(c)+'）</p></div>'+
+    '<h3 class="mt2">真相</h3><p class="mt">'+fill(X.truth,{t:T[k.t],n:R[c].n,y:X.Y[k.f],h:H[k.s],why:R[c].why.replace(/你/g,'TA')})+'</p><p class="mt">'+X.twist+'</p>'+
+    '<h3 class="mt2">分数</h3><ul class="list mt">'+here.slice().sort(function(a,b){return b.points-a.points}).map(function(p){return '<li class="who"><span><b>'+esc(p.name)+'</b>'+tagOf(p)+'<span class="say soft">'+(p.vote?'投了 '+R[p.vote].n:'没投票')+'</span></span><em>'+p.points+' 分</em></li>'}).join('')+'</ul><p class="note mt">投对 2 分。演角色又守住秘密 1 分。当'+X.thief+'没被抓到 3 分。</p>'+
+    '<h3 class="mt2">每个人的秘密</h3><ul class="list mt">'+[1,2,3,4,5,6].map(function(r){return '<li><b>'+R[r].n+'</b><span class="say">'+fill(R[r].x,{t:T[S.feat[r-1].t]})+'</span></li>'}).join('')+'</ul><h3 class="mt2">完整的推理表</h3>'+sheet({role:0})+
+    '<h3 class="mt2">房间里 '+here.length+' 个玩家</h3>'+roster(here,boss)+rules(boss);
+    foot='<p class="note">再来一局会重新抽角色、线索和犯人。'+cast+'</p>'+(boss?'<button class="btn mt" id="start">再来一局</button>':wait4+'再开一局。</p>');
+  }
+  if(S.away&&!boss)foot+='<p class="note mt">房主好像不在了。</p><button class="btn alt mt" id="claim">我来当房主</button>';
+  if(boss&&live)foot+=(here.length>1?'<button class="btn alt" style="margin-top:12px" id="next">不等了，'+(S.phase==='vote'?'公布真相':S.phase==='read'?'开始第 1 轮':S.round<3?'下一轮':'去投票')+'</button>':'')+'<button class="link mt" id="stop">结束这一局</button>';
+  put(set,h,'<p class="err mt" id="e" role="alert"></p><div class="push">'+foot+'</div>',chat);
+
+  on('start',function(){roleOpen=true;act('start')});on('claim',function(){act('claim')});on('ready',function(){act('ready',set)});
+  twice('next','再按一次，确定不等',function(){act('next',set)});
+  each('[data-find]',function(b){b.onclick=function(){act('find',b.getAttribute('data-find'))}});
+  each('[data-share]',function(b){b.onclick=function(){if(b.getAttribute('data-sure'))act('share',b.getAttribute('data-share'));else{b.setAttribute('data-sure','1');b.textContent='再按一次就公开'}}});
+  each('[data-ask]',function(b){b.onclick=function(){act('ask',b.getAttribute('data-ask'))}});
+  each('[data-vote]',function(b){b.onclick=function(){act('vote',b.getAttribute('data-vote'))}});
+  each('[data-set]',function(b){b.onclick=function(){act('set',b.getAttribute('data-set'))}});
+  if($('rc'))$('rc').ontoggle=function(){roleOpen=this.open};
+  on('send',function(){var v=$('say').value.trim();if(v)act('say',v);else $('say').focus()});
+  if($('say'))$('say').onkeydown=function(e){if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('send').click()}};
+  twice('leave','再按一次就离开',function(){act('leave')});
+  twice('stop','再按一次，确定结束',function(){act('stop')});
+  on('copy',function(){var b=this;copy($('box').value,$('box')).then(function(ok){b.textContent=ok?'已复制，去群里贴上':'请长按上面的内容复制'})});
+  each('[data-kick]',function(b){b.onclick=function(){if(b.getAttribute('data-sure'))act('kick',b.getAttribute('data-kick'));else{b.setAttribute('data-sure','1');b.textContent='确定请走'}}});
+}
+/* 规则设定：房主可以改，其他人只看 */
+function rules(boss){
+  function b(id,on,t){return '<button id="'+id+'" data-set="'+id+'" aria-pressed="'+on+'">'+t+'</button>'}
+  if(!boss)return '<h3 class="mt2">规则</h3><p class="mt soft">剧本：'+(S.tale?TALES[S.tale].title:'随机')+'<br>'+(S.coop?'全部人当侦探':'每人演一个角色')+'<br>倒计时：'+(S.secs?'每轮 '+S.secs/60+' 分钟':'关')+'</p>';
+  return '<h3 class="mt2">选剧本</h3>'+[0,1,2,3,4].map(function(n){var a=TALES[n];return '<button class="opt" id="tale'+n+'" data-set="tale'+n+'" aria-pressed="'+(S.tale===n)+'">'+(a?a.title+'<small>'+a.kind+'。'+a.lead+'</small>':'随机<small>每局换一个剧本</small>')+'</button>'}).join('')+'<h3 class="mt2">规则设定</h3><p class="mt">玩法</p><div class="seg">'+b('coop0',!S.coop,'每人演一个角色')+b('coop1',S.coop,'全部当侦探')+'</div><p class="note">'+(S.coop?'大家合作，一起抓机器人。':'犯人可能是你们其中一个，也可能是机器人。')+'</p>'+
+  '<p class="mt">倒计时</p><div class="seg">'+[0,180,300,480].map(function(n){return b('secs'+n,S.secs===n,n?n/60+' 分钟':'关')}).join('')+'</div><p class="note">每一轮限这么久，时间到自动进下一步。</p>';
+}
+function roster(ps,boss){return '<ul class="list mt">'+ps.map(function(p){return '<li class="who"><span><b>'+esc(p.name)+'</b>'+(p.id===S.me?'（你）':'')+'</span>'+(p.id===S.host?'<em>房主</em>':boss?'<button class="link soft" data-kick="'+p.id+'" aria-label="请走 '+esc(p.name)+'">请走</button>':'')+'</li>'}).join('')+'</ul>'}
+
+function route(){
+  var c=location.hash.slice(1).toUpperCase().replace(/[^0-9A-Z]/g,'');
+  if(c&&S&&S.code===c)return;
+  clearTimeout(timer);code=c;S=null;busy=false;due=0;fails=0;still=0;$('net').textContent='';
+  if(!c)return home();
+  if(c.length!==5)return gone();
+  draw('wait','<div class="top"><a class="link" href="#">首页</a></div><h2>正在进房间…</h2>');poll();
+}
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+</body>
+</html>
